@@ -191,6 +191,7 @@
             transition: transform 0.2s, border-color 0.2s;
             display: flex;
             flex-direction: column;
+            max-width: 400px;
         }
 
         .product-card:hover {
@@ -270,7 +271,7 @@
         }
 
         .btn-add {
-            background: var(--text-muted);
+            background: var(--platinum);
             color: var(--bg-obsidian);
             width: 100%;
             padding: 0.9rem;
@@ -282,8 +283,13 @@
             letter-spacing: 1px;
             text-align: center;
             border: none;
-            cursor: not-allowed;
-            opacity: 0.6;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: block;
+        }
+
+        .btn-add:hover {
+            background: #FFFFFF;
         }
 
         /* Slide-out Cart Drawer */
@@ -564,60 +570,22 @@
     <section class="shop-container fade-in">
         <div class="shop-grid">
             
-            <!-- Product 1 -->
-            <div class="product-card">
-                <div class="product-header">
-                    <span class="product-badge">WAV Stems & MIDI</span>
-                    <span class="product-price">$39.00</span>
-                </div>
-                <div class="product-body">
-                    <div>
-                        <h3>Dark Melodies Vol. I</h3>
-                        <p>10 Heavy melancholic loop compositions complete with separated track stems and precise MIDI files for ultimate control.</p>
-                        <div class="product-specs">
-                            <span>Format <strong>24-bit WAV</strong></span>
-                            <span>Files <strong>45 Stems</strong></span>
-                        </div>
-                    </div>
-                    <button class="btn-add" disabled>Temporarily Unavailable</button>
-                </div>
-            </div>
-
-            <!-- Product 2 -->
+            <!-- Product: Party Pop Kit -->
             <div class="product-card">
                 <div class="product-header">
                     <span class="product-badge">Sound Kit</span>
-                    <span class="product-price">$29.00</span>
+                    <span class="product-price">$9.90</span>
                 </div>
                 <div class="product-body">
                     <div>
-                        <h3>Urban Soundscape Toolkit</h3>
-                        <p>Essential one-shots, atmospheric textures, and processed percussion elements built for high-end modern production.</p>
+                        <h3>Party Pop Kit</h3>
+                        <p>High-energy pop loops and punchy one-shots designed to instantly jumpstart your next club-ready hit.</p>
                         <div class="product-specs">
-                            <span>Format <strong>Stereo WAV</strong></span>
-                            <span>Files <strong>120 Elements</strong></span>
+                            <span>Loops <strong>5 WAVs</strong></span>
+                            <span>One-Shots <strong>20 Files</strong></span>
                         </div>
                     </div>
-                    <button class="btn-add" disabled>Temporarily Unavailable</button>
-                </div>
-            </div>
-
-            <!-- Product 3 -->
-            <div class="product-card">
-                <div class="product-header">
-                    <span class="product-badge">Sync Ready</span>
-                    <span class="product-price">$49.00</span>
-                </div>
-                <div class="product-body">
-                    <div>
-                        <h3>Cinematic Tension Pack</h3>
-                        <p>Deep sub-bases, evolving pads, and striking orchestral hits optimized for film, game, and commercial sync pitching.</p>
-                        <div class="product-specs">
-                            <span>Format <strong>Lossless</strong></span>
-                            <span>Files <strong>30 Compositions</strong></span>
-                        </div>
-                    </div>
-                    <button class="btn-add" disabled>Temporarily Unavailable</button>
+                    <a href="https://buy.stripe.com/14A9AM4vfcYq5KN44pgQE0d" target="_blank" class="btn-add">Buy Now</a>
                 </div>
             </div>
 
