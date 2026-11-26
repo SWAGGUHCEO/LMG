@@ -1,567 +1,704 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lemon Music Group | Global Label & Distribution Infrastructure</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lemon Music Group — Creative Direction, Executive Production &amp; Brand Psychology</title>
+  <meta
+    name="description"
+    content="Lemon Music Group engineers sound, perception, and cultural gravity for artists and brands who refuse to be forgettable."
+  />
+  <meta name="theme-color" content="#0A0A0A" />
 
-        :root {
-            --bg-obsidian: #060606;
-            --bg-surface: #101010;
-            --bg-surface-hover: #161616;
-            --platinum: #E5E5E5;
-            --text-muted: #737373;
-            --border-subtle: rgba(255, 255, 255, 0.08);
-            --font-main: 'Inter', sans-serif;
-        }
+  <!-- Typography: Swiss Neo-Grotesk (Inter) + Refined Editorial Serif Accent (Instrument Serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: var(--font-main);
-        }
-
-        body {
-            background-color: var(--bg-obsidian);
-            color: var(--platinum);
-            line-height: 1.5;
-            overflow-x: hidden;
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-        }
-
-        /* Executive Navigation & Mobile Hamburger */
-        nav {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 1.5rem 6%;
-            border-bottom: 1px solid var(--border-subtle);
-            background: rgba(6, 6, 6, 0.95);
-            backdrop-filter: blur(12px);
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-        }
-
-        .logo {
-            font-size: 1.15rem;
-            font-weight: 800;
-            letter-spacing: -0.5px;
-            color: var(--platinum);
-            text-decoration: none;
-            text-transform: uppercase;
-        }
-
-        .logo span {
-            color: var(--text-muted);
-            font-weight: 400;
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 2rem;
-            align-items: center;
-        }
-
-        .nav-links a {
-            color: var(--text-muted);
-            text-decoration: none;
-            font-weight: 500;
-            font-size: 0.85rem;
-            transition: color 0.2s ease;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .nav-links a:hover, .nav-links a.active {
-            color: var(--platinum);
-        }
-
-        .nav-cta {
-            background: var(--platinum);
-            color: var(--bg-obsidian);
-            padding: 0.6rem 1.2rem;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            text-decoration: none;
-            transition: background 0.2s;
-        }
-
-        .nav-cta:hover {
-            background: #FFFFFF;
-        }
-
-        /* Hamburger Menu Toggle Button (Hidden on Desktop) */
-        .menu-toggle {
-            display: none;
-            flex-direction: column;
-            gap: 6px;
-            background: none;
-            border: none;
-            cursor: pointer;
-            z-index: 1001;
-            padding: 5px;
-        }
-
-        .menu-toggle span {
-            display: block;
-            width: 25px;
-            height: 2px;
-            background: var(--platinum);
-            transition: transform 0.3s ease, opacity 0.3s ease;
-        }
-
-        /* Hero Section */
-        .hero {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 7rem 6% 5rem;
-            max-width: 1400px;
-            margin: 0 auto;
-            width: 100%;
-        }
-
-        .hero-tag {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            color: var(--text-muted);
-            margin-bottom: 1.5rem;
-            font-weight: 600;
-        }
-
-        h1 {
-            font-size: clamp(2.5rem, 5.5vw, 6rem);
-            font-weight: 800;
-            text-transform: uppercase;
-            line-height: 1.05;
-            margin-bottom: 2rem;
-            letter-spacing: -2px;
-            max-width: 1100px;
-        }
-
-        h1 span {
-            color: var(--text-muted);
-        }
-
-        .hero-desc {
-            color: var(--text-muted);
-            font-size: 1.15rem;
-            max-width: 650px;
-            margin-bottom: 3rem;
-            font-weight: 400;
-            line-height: 1.6;
-        }
-
-        /* Action Group */
-        .btn-group {
-            display: flex;
-            gap: 1.2rem;
-            flex-wrap: wrap;
-        }
-
-        .btn-primary {
-            background: var(--platinum);
-            color: var(--bg-obsidian);
-            padding: 1rem 2.2rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            text-decoration: none;
-            border-radius: 4px;
-            font-size: 0.85rem;
-            letter-spacing: 1px;
-            transition: background 0.2s;
-            text-align: center;
-        }
-
-        .btn-primary:hover {
-            background: #FFFFFF;
-        }
-
-        .btn-secondary {
-            border: 1px solid var(--border-subtle);
-            color: var(--platinum);
-            background: transparent;
-            padding: 1rem 2.2rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            text-decoration: none;
-            border-radius: 4px;
-            font-size: 0.85rem;
-            letter-spacing: 1px;
-            transition: border-color 0.2s;
-            text-align: center;
-        }
-
-        .btn-secondary:hover {
-            border-color: var(--platinum);
-        }
-
-        /* Authority Metrics Bar */
-        .metrics-bar {
-            border-top: 1px solid var(--border-subtle);
-            border-bottom: 1px solid var(--border-subtle);
-            padding: 3rem 6%;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 2.5rem;
-            max-width: 1400px;
-            margin: 0 auto 5rem;
-            width: 100%;
-        }
-
-        .metric-item h4 {
-            font-size: 2.2rem;
-            font-weight: 800;
-            color: var(--platinum);
-            letter-spacing: -1px;
-            margin-bottom: 0.3rem;
-        }
-
-        .metric-item p {
-            color: var(--text-muted);
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            font-weight: 600;
-        }
-
-        /* B2B Capabilities & Loop Shop Grid */
-        .capabilities {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 0 6% 6rem;
-            width: 100%;
-        }
-
-        .section-header {
-            margin-bottom: 3.5rem;
-        }
-
-        .section-header h2 {
-            font-size: 2rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: -1px;
-            margin-bottom: 0.5rem;
-        }
-
-        .section-header p {
-            color: var(--text-muted);
-            font-size: 1rem;
-        }
-
-        .grid-3 {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 1.5rem;
-        }
-
-        .capability-card {
-            background: var(--bg-surface);
-            border: 1px solid var(--border-subtle);
-            padding: 2.5rem 2rem;
-            border-radius: 6px;
-            transition: background 0.2s, border-color 0.2s;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        .capability-card:hover {
-            background: var(--bg-surface-hover);
-            border-color: rgba(255, 255, 255, 0.2);
-        }
-
-        .capability-card h3 {
-            font-size: 1.2rem;
-            font-weight: 700;
-            margin-bottom: 1rem;
-            text-transform: uppercase;
-            letter-spacing: -0.5px;
-        }
-
-        .capability-card p {
-            color: var(--text-muted);
-            font-size: 0.92rem;
-            line-height: 1.6;
-            margin-bottom: 1.5rem;
-        }
-
-        .card-link {
-            color: var(--platinum);
-            text-decoration: none;
-            font-size: 0.8rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            transition: opacity 0.2s;
-        }
-
-        .card-link:hover {
-            opacity: 0.7;
-        }
-
-        /* Footer */
-        footer {
-            border-top: 1px solid var(--border-subtle);
-            padding: 3rem 6%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 1.5rem;
-            color: var(--text-muted);
-            font-size: 0.8rem;
-            letter-spacing: 1px;
-            margin-top: auto;
-            text-transform: uppercase;
-        }
-
-        footer div {
-            display: flex;
-            gap: 2rem;
-            flex-wrap: wrap;
-        }
-
-        footer a {
-            color: var(--text-muted);
-            text-decoration: none;
-            transition: color 0.2s;
-        }
-
-        footer a:hover {
-            color: var(--platinum);
-        }
-
-        /* Mobile Responsiveness Rules */
-        @media (max-width: 900px) {
-            .nav-links {
-                position: fixed;
-                top: 0;
-                right: -100%;
-                width: 75%;
-                height: 100vh;
-                background: rgba(10, 10, 10, 0.98);
-                backdrop-filter: blur(15px);
-                flex-direction: column;
-                justify-content: center;
-                align-items: flex-start;
-                padding: 4rem;
-                gap: 2.5rem;
-                transition: right 0.4s ease-in-out;
-                border-left: 1px solid var(--border-subtle);
-                box-shadow: -10px 0 30px rgba(0,0,0,0.8);
-            }
-
-            .nav-links.active {
-                right: 0;
-            }
-
-            .nav-links a {
-                font-size: 1.1rem;
-            }
-
-            .nav-cta {
-                display: none; /* Hide top CTA in mobile menu drawer for simplicity */
-            }
-
-            .menu-toggle {
-                display: flex;
-            }
-
-            /* Hamburger animation transform states */
-            .menu-toggle.active span:nth-child(1) {
-                transform: translateY(8px) rotate(45deg);
-            }
-            .menu-toggle.active span:nth-child(2) {
-                opacity: 0;
-            }
-            .menu-toggle.active span:nth-child(3) {
-                transform: translateY(-8px) rotate(-45deg);
-            }
-
-            .hero {
-                padding: 5rem 6% 3rem;
-            }
-
-            .btn-group {
-                flex-direction: column;
-                width: 100%;
-            }
-
-            .btn-primary, .btn-secondary {
-                width: 100%;
-            }
-
-            footer {
-                flex-direction: column;
-                text-align: center;
-                gap: 1rem;
-            }
-
-            footer div {
-                justify-content: center;
-            }
-        }
-
-        /* Micro Fade In */
-        .fade-in {
-            opacity: 0;
-            transform: translateY(15px);
-            transition: opacity 0.6s ease, transform 0.6s ease;
-        }
-
-        .fade-in.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Subtle Scroll Progress Razor -->
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
 
-    <!-- Executive Navigation -->
-    <nav>
-        <a href="index.html" class="logo">Lemon Music <span>Group</span></a>
-        
-        <div class="nav-links" id="navLinks">
-            <a href="index.html" class="active">Infrastructure</a>
-            <a href="sync.html">Sync & Licensing</a>
-            <a href="distribution.html">Distribution</a>
-            <a href="shop.html">Audio Assets</a>
-            <a href="contact.html">Contact</a>
+  <!-- Tactile A24 Film Grain Overlay -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- Subtle Cursor Spotlight -->
+  <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
+
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <!-- 1. NAVIGATION -->
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a href="#top" class="brand-mark" aria-label="Lemon Music Group Home">
+        <span class="brand-indicator" aria-hidden="true"></span>
+        <span class="brand-name">LEMON MUSIC GROUP</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#approach" class="nav-link">Approach</a>
+        <a href="#diagnostic" class="nav-link">Diagnostic</a>
+        <a href="#work" class="nav-link">Work</a>
+        <a href="#youtube" class="nav-link">YouTube</a>
+        <a href="#apply" class="nav-pill">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>Apply</span>
+        </a>
+      </nav>
+
+      <button
+        type="button"
+        class="menu-toggle"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+        aria-label="Open navigation menu"
+      >
+        <span class="menu-line"></span>
+        <span class="menu-line"></span>
+      </button>
+    </div>
+
+    <!-- Mobile Navigation Overlay -->
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <div class="container mobile-menu-inner">
+        <a href="#approach" class="mobile-link">Approach</a>
+        <a href="#diagnostic" class="mobile-link">Signal Diagnostic</a>
+        <a href="#work" class="mobile-link">Work</a>
+        <a href="#youtube" class="mobile-link">YouTube</a>
+        <a href="#apply" class="mobile-link mobile-link--accent">Apply for Intake &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- 2. HERO SECTION -->
+    <section class="hero" aria-labelledby="hero-headline">
+      <div class="container">
+        <div class="hero-top-meta reveal">
+          <p class="eyebrow">
+            <span class="accent-dot" aria-hidden="true"></span>
+            CREATIVE DIRECTION &middot; EXECUTIVE PRODUCTION &middot; BRAND PSYCHOLOGY
+          </p>
+          <p class="intake-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>2 SLOTS OPEN &middot; CURRENT QUARTER</span>
+          </p>
         </div>
 
-        <a href="contact.html" class="nav-cta">Partner Portal</a>
+        <div class="hero-content">
+          <h1 class="hero-headline reveal" id="hero-headline" style="--delay: 70ms;">
+            Good music and good products fail every day.
+            <span class="editorial-accent">Identity doesn&rsquo;t.</span>
+          </h1>
 
-        <!-- Mobile Hamburger Trigger -->
-        <button class="menu-toggle" id="menuToggle" aria-label="Toggle Navigation">
-            <span></span>
-            <span></span>
-            <span></span>
+          <p class="hero-subheadline reveal" style="--delay: 140ms;">
+            We don&rsquo;t sell generic beats, hype, or empty advances. Lemon Music Group engineers
+            the sound, perception, and cultural gravity that make artists and brands impossible to
+            scroll past&mdash;and expensive to copy.
+          </p>
+
+          <div class="hero-actions reveal" style="--delay: 210ms;">
+            <a href="#apply" class="btn-primary magnetic-btn" data-preselect-offer="Strategic Sparring">
+              <span>Request a Strategic Sparring</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <a href="#diagnostic" class="link-secondary">
+              <span>Test your signal in 15 seconds</span>
+              <span class="arrow-down" aria-hidden="true">&darr;</span>
+            </a>
+          </div>
+
+          <div class="hero-proof-strip reveal" style="--delay: 280ms;">
+            <div class="proof-metric">
+              <span class="proof-value">Direct</span>
+              <span class="proof-label">Zero agency layers or junior handoffs</span>
+            </div>
+            <div class="proof-metric">
+              <span class="proof-value">48h</span>
+              <span class="proof-label">Response on qualified applications</span>
+            </div>
+            <div class="proof-metric">
+              <span class="proof-value">Selective</span>
+              <span class="proof-label">Built for artists &amp; brands aiming at permanence</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KINETIC EDITORIAL TICKER -->
+    <div class="ticker-band" aria-hidden="true">
+      <div class="ticker-track">
+        <div class="ticker-group">
+          <span>PERCEPTION ENGINEERING</span><span class="ticker-dot"></span>
+          <span>CULTURAL GRAVITY</span><span class="ticker-dot"></span>
+          <span>SONIC IDENTITY</span><span class="ticker-dot"></span>
+          <span>BRAND PSYCHOLOGY</span><span class="ticker-dot"></span>
+          <span>EXECUTIVE PRODUCTION</span><span class="ticker-dot"></span>
+          <span>UNFAIR POSITIONING</span><span class="ticker-dot"></span>
+        </div>
+        <div class="ticker-group">
+          <span>PERCEPTION ENGINEERING</span><span class="ticker-dot"></span>
+          <span>CULTURAL GRAVITY</span><span class="ticker-dot"></span>
+          <span>SONIC IDENTITY</span><span class="ticker-dot"></span>
+          <span>BRAND PSYCHOLOGY</span><span class="ticker-dot"></span>
+          <span>EXECUTIVE PRODUCTION</span><span class="ticker-dot"></span>
+          <span>UNFAIR POSITIONING</span><span class="ticker-dot"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. THE PROBLEM / MIRROR SECTION -->
+    <section class="section" id="approach" aria-labelledby="reality-headline">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-label">THE REALITY</p>
+          <h2 class="section-headline" id="reality-headline">
+            Attention is cheap. <span class="editorial-accent">Relevance is engineered.</span>
+          </h2>
+          <p class="section-lead">
+            Right now, someone with half your talent is commanding twice your attention&mdash;not
+            because their work is better, but because their world makes sense in half a second.
+          </p>
+        </div>
+
+        <div class="mirror-grid">
+          <article class="mirror-item reveal" style="--delay: 60ms;">
+            <div class="mirror-meta">
+              <span class="mirror-index">01</span>
+              <span class="mirror-divider" aria-hidden="true">/</span>
+              <h3 class="mirror-title">For Artists</h3>
+            </div>
+            <p class="mirror-copy">
+              You have the talent, but your visuals, sound, and story don&rsquo;t lock into one
+              unmistakable world. Without direction, every drop feels like starting over&mdash;and
+              you&rsquo;re just another release in the feed.
+            </p>
+          </article>
+
+          <article class="mirror-item reveal" style="--delay: 140ms;">
+            <div class="mirror-meta">
+              <span class="mirror-index">02</span>
+              <span class="mirror-divider" aria-hidden="true">/</span>
+              <h3 class="mirror-title">For Brands</h3>
+            </div>
+            <p class="mirror-copy">
+              You invest in campaigns that look fine&mdash;and vanish in 48 hours. Without
+              psychological resonance and sonic identity, you fight on price and ad spend instead of
+              owning culture.
+            </p>
+          </article>
+
+          <article class="mirror-item reveal" style="--delay: 220ms;">
+            <div class="mirror-meta">
+              <span class="mirror-index">03</span>
+              <span class="mirror-divider" aria-hidden="true">/</span>
+              <h3 class="mirror-title">The Hidden Cost</h3>
+            </div>
+            <p class="mirror-copy">
+              Every month spent blending in trains the market to treat you as replaceable. We fix
+              the foundation before you burn another budget, another rollout, or another year.
+            </p>
+          </article>
+        </div>
+
+        <!-- Subtle Contrast Strip: Forgotten Craft vs. Engineered Identity -->
+        <div class="contrast-bar reveal" style="--delay: 140ms;">
+          <div class="contrast-col">
+            <span class="contrast-tag">WITHOUT DIRECTION</span>
+            <p class="contrast-text">Chasing algorithms. Discounting value. Explaining why you matter.</p>
+          </div>
+          <div class="contrast-arrow" aria-hidden="true">&rarr;</div>
+          <div class="contrast-col contrast-col--active">
+            <span class="contrast-tag contrast-tag--accent">WITH LEMON MUSIC GROUP</span>
+            <p class="contrast-text">Instant recognition. High-status positioning. Culture leans toward you.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.5 INTERACTIVE SIGNAL DIAGNOSTIC (ADDICTIVE SELF-DIAGNOSIS HOOK) -->
+    <section class="section section--diagnostic" id="diagnostic" aria-labelledby="diagnostic-headline">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-label">INTERACTIVE SIGNAL DIAGNOSTIC</p>
+          <h2 class="section-headline" id="diagnostic-headline">
+            Find the exact leak <span class="editorial-accent">costing you leverage.</span>
+          </h2>
+          <p class="section-lead">
+            Select your side and the friction hitting closest to home. Get an immediate diagnosis of
+            what&rsquo;s blocking your perception&mdash;and how we fix it.
+          </p>
+        </div>
+
+        <div class="diagnostic-shell reveal" style="--delay: 100ms;">
+          <div class="diagnostic-controls">
+            <div class="diag-step">
+              <span class="diag-step-label">01 / WHO YOU ARE</span>
+              <div class="diag-role-tabs" role="tablist" aria-label="Select profile type">
+                <button
+                  type="button"
+                  class="diag-role-btn is-active"
+                  role="tab"
+                  aria-selected="true"
+                  data-diag-role="Artist"
+                >
+                  <span class="segment-dot" aria-hidden="true"></span>
+                  <span>Artist / Creator</span>
+                </button>
+                <button
+                  type="button"
+                  class="diag-role-btn"
+                  role="tab"
+                  aria-selected="false"
+                  data-diag-role="Brand"
+                >
+                  <span class="segment-dot" aria-hidden="true"></span>
+                  <span>Brand / Founder</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="diag-step">
+              <span class="diag-step-label">02 / WHERE IT HURTS MOST</span>
+              <div class="diag-symptom-list" id="diag-symptom-list" role="radiogroup" aria-label="Select your main bottleneck">
+                <!-- Populated dynamically by script.js -->
+              </div>
+            </div>
+          </div>
+
+          <div class="diagnostic-output" id="diagnostic-output" aria-live="polite">
+            <div class="diag-output-header">
+              <span class="diag-code" id="diag-code">SIGNAL AUDIT // 01-A</span>
+              <span class="diag-severity">HIGH LEVERAGE FIX</span>
+            </div>
+
+            <h3 class="diag-diagnosis" id="diag-diagnosis">
+              High craft. Zero visual-sonic lock.
+            </h3>
+
+            <div class="diag-readout-grid">
+              <div class="diag-block">
+                <span class="diag-block-label">WHAT&rsquo;S ACTUALLY HAPPENING</span>
+                <p class="diag-block-text" id="diag-reality"></p>
+              </div>
+              <div class="diag-block">
+                <span class="diag-block-label">THE LEMON INTERVENTION</span>
+                <p class="diag-block-text diag-block-text--bright" id="diag-fix"></p>
+              </div>
+            </div>
+
+            <div class="diag-output-footer">
+              <div class="diag-rec">
+                <span class="diag-rec-label">RECOMMENDED PATH</span>
+                <span class="diag-rec-value" id="diag-recommended">Strategic Sparring &amp; Custom Work</span>
+              </div>
+              <button type="button" class="btn-primary magnetic-btn" id="diag-apply-btn">
+                <span>Fix This Bottleneck</span>
+                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SERVICES / LEAN OFFERS -->
+    <section class="section" id="work" aria-labelledby="work-headline">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-label">HOW WE WORK</p>
+          <h2 class="section-headline" id="work-headline">
+            Two ways to build an <span class="editorial-accent">unfair advantage.</span>
+          </h2>
+          <p class="section-lead">
+            No bloated retainers for vanity decks. Only surgical direction and execution designed to
+            permanently elevate how people hear, see, and value you.
+          </p>
+        </div>
+
+        <div class="offers-grid">
+          <article class="offer-card spotlight-card reveal" style="--delay: 80ms;">
+            <div class="offer-top">
+              <div class="offer-header-row">
+                <span class="offer-index">01 / FAST CLARITY</span>
+                <span class="offer-arrow" aria-hidden="true">&nearr;</span>
+              </div>
+              <h3 class="offer-title">Strategic Sparring &amp; Custom Work</h3>
+              <p class="offer-description">
+                High-impact clarity sessions, identity audits, or tailored creative and sonic
+                concepts for artists and brands who need immediate direction without agency bloat.
+              </p>
+              <ul class="offer-list">
+                <li>Ruthless perception &amp; identity teardown</li>
+                <li>Custom creative, visual &amp; sonic direction blueprint</li>
+                <li>Actionable positioning moves you execute immediately</li>
+              </ul>
+            </div>
+            <div class="offer-footer">
+              <span class="offer-tag">
+                <span class="tag-dot" aria-hidden="true"></span>
+                Project-Based / Selective Availability
+              </span>
+              <a
+                href="#apply"
+                class="offer-cta"
+                data-preselect-offer="Strategic Sparring"
+              >
+                <span>Request Sparring</span>
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="offer-card offer-card--featured spotlight-card reveal" style="--delay: 160ms;">
+            <div class="offer-top">
+              <div class="offer-header-row">
+                <span class="offer-index offer-index--accent">
+                  <span class="accent-dot" aria-hidden="true"></span>
+                  02 / FULL DIRECTION
+                </span>
+                <span class="offer-arrow" aria-hidden="true">&nearr;</span>
+              </div>
+              <h3 class="offer-title">Artist &amp; Brand Architecture</h3>
+              <p class="offer-description">
+                Deep creative direction, executive production, and psychological brand building.
+                Taking a project from raw potential to an unmistakable cultural world people obsess
+                over.
+              </p>
+              <ul class="offer-list">
+                <li>End-to-end creative direction &amp; executive production</li>
+                <li>Cohesive sonic identity, aesthetic code &amp; narrative</li>
+                <li>Rollout psychology engineered for status and longevity</li>
+              </ul>
+            </div>
+            <div class="offer-footer">
+              <span class="offer-tag">
+                <span class="tag-dot" aria-hidden="true"></span>
+                Retainer, Project Fee, or Strategic Splits
+              </span>
+              <a
+                href="#apply"
+                class="offer-cta offer-cta--accent"
+                data-preselect-offer="Artist & Brand Architecture"
+              >
+                <span>Apply for Architecture</span>
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SINGLE YOUTUBE CHANNEL — PROOF OF MIND (UNCUT PSYCHOLOGY) -->
+    <section class="section" id="youtube" aria-labelledby="youtube-headline">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="section-label">PROOF OF MIND</p>
+          <h2 class="section-headline" id="youtube-headline">
+            Don&rsquo;t trust claims. <span class="editorial-accent">Watch how we think&mdash;uncut.</span>
+          </h2>
+        </div>
+
+        <a
+          href="https://youtube.com/@ugucccio?si=VwLJ8h-khiq6jD3-"
+          id="youtube-channel-link"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="cinema-card spotlight-card reveal"
+          style="--delay: 90ms;"
+        >
+          <div class="cinema-frame" aria-hidden="true">
+            <div class="cinema-frame-top">
+              <span class="cinema-rec">
+                <span class="pulse-dot"></span>
+                <span>UNCUT ONE-TAKE</span>
+              </span>
+              <span class="cinema-meta">YOUTUBE &middot; @UGUCCCIO</span>
+            </div>
+
+            <div class="cinema-center">
+              <span class="cinema-play-btn">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5.14v13.72L19 12 8 5.14z"></path>
+                </svg>
+              </span>
+            </div>
+
+            <div class="cinema-wave">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+            </div>
+
+            <div class="cinema-frame-bottom">
+              <span>BRAND PSYCHOLOGY &middot; PERCEPTION &middot; CULTURE</span>
+              <span>NO CUTS</span>
+            </div>
+          </div>
+
+          <div class="cinema-details">
+            <span class="cinema-eyebrow">THE UNCUT PSYCHOLOGY CHANNEL</span>
+            <h3 class="cinema-title">Psychology &amp; Perspective</h3>
+            <p class="cinema-copy">
+              Raw, unscripted one-takes dissecting brand psychology, human perception, status, and
+              what actually makes people obsessed with an artist or a product. Zero fluff, zero
+              gimmicks&mdash;just the exact mental models we bring into private client rooms.
+            </p>
+            <p class="cinema-hook">
+              Warning: five minutes here and you&rsquo;ll see why most branding never converts.
+            </p>
+            <div class="cinema-cta-row">
+              <span class="cinema-cta">
+                <span>Watch the Uncut Videos</span>
+                <span class="cinema-arrow" aria-hidden="true">&nearr;</span>
+              </span>
+            </div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- 6. SELECTIVE APPLICATION / FINAL CTA -->
+    <section class="section section--apply" id="apply" aria-labelledby="apply-headline">
+      <div class="container">
+        <div class="apply-layout">
+          <div class="apply-intro reveal">
+            <p class="section-label">WORK WITH US</p>
+            <h2 class="section-headline" id="apply-headline">
+              We only take on a few projects <span class="editorial-accent">at a time.</span>
+            </h2>
+            <p class="apply-subtext">
+              If you&rsquo;re serious about building an unmistakable identity&mdash;and tired of
+              watching louder, weaker competitors capture the status and revenue that should be
+              yours&mdash;tell us where you are stuck. If it&rsquo;s a fit, we&rsquo;ll reply within
+              48 hours.
+            </p>
+
+            <div class="apply-checklist">
+              <div class="check-item">
+                <span class="check-num">01</span>
+                <span>You already have real talent, product, or ambition worth amplifying.</span>
+              </div>
+              <div class="check-item">
+                <span class="check-num">02</span>
+                <span>You want sharp truth and cultural authority&mdash;not polite yes-men.</span>
+              </div>
+              <div class="check-item">
+                <span class="check-num">03</span>
+                <span>You are ready to move decisively once direction is locked.</span>
+              </div>
+            </div>
+
+            <div class="apply-status">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span>2 Active Slots Open &middot; Reviewed Directly Within 48h</span>
+            </div>
+          </div>
+
+          <div class="apply-panel spotlight-card reveal" style="--delay: 120ms;">
+            <form
+              id="application-form"
+              class="application-form"
+              action="https://formsubmit.co/contact@lemonmusicgroup.com"
+              method="POST"
+              novalidate
+            >
+              <!-- Silent anti-spam honeypot -->
+              <input
+                type="text"
+                name="_honey"
+                id="applicant-honey"
+                class="sr-honeypot"
+                tabindex="-1"
+                autocomplete="off"
+                aria-hidden="true"
+              />
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="applicant-name" class="form-label">Name</label>
+                  <input
+                    type="text"
+                    id="applicant-name"
+                    name="name"
+                    class="form-input"
+                    placeholder="Your name"
+                    autocomplete="name"
+                    required
+                  />
+                  <span class="field-error" id="error-name" role="alert"></span>
+                </div>
+
+                <div class="form-group">
+                  <label for="applicant-email" class="form-label">Email</label>
+                  <input
+                    type="email"
+                    id="applicant-email"
+                    name="email"
+                    class="form-input"
+                    placeholder="you@domain.com"
+                    autocomplete="email"
+                    required
+                  />
+                  <span class="field-error" id="error-email" role="alert"></span>
+                </div>
+              </div>
+
+              <fieldset class="form-group form-fieldset">
+                <legend class="form-label">Are you an Artist or a Brand?</legend>
+                <div class="segmented-options" role="radiogroup" aria-label="Are you an Artist or a Brand?">
+                  <label class="segment-option">
+                    <input type="radio" name="role" value="Artist" required />
+                    <span class="segment-box">
+                      <span class="segment-dot" aria-hidden="true"></span>
+                      <span>Artist</span>
+                    </span>
+                  </label>
+                  <label class="segment-option">
+                    <input type="radio" name="role" value="Brand" required />
+                    <span class="segment-box">
+                      <span class="segment-dot" aria-hidden="true"></span>
+                      <span>Brand</span>
+                    </span>
+                  </label>
+                </div>
+                <span class="field-error" id="error-role" role="alert"></span>
+              </fieldset>
+
+              <fieldset class="form-group form-fieldset">
+                <legend class="form-label">How do you want to work together?</legend>
+                <div class="segmented-options segmented-options--three" role="radiogroup" aria-label="Engagement preference">
+                  <label class="segment-option">
+                    <input type="radio" name="engagement" value="Strategic Sparring" checked />
+                    <span class="segment-box segment-box--compact">
+                      <span class="segment-dot" aria-hidden="true"></span>
+                      <span>Sparring</span>
+                    </span>
+                  </label>
+                  <label class="segment-option">
+                    <input type="radio" name="engagement" value="Artist & Brand Architecture" />
+                    <span class="segment-box segment-box--compact">
+                      <span class="segment-dot" aria-hidden="true"></span>
+                      <span>Architecture</span>
+                    </span>
+                  </label>
+                  <label class="segment-option">
+                    <input type="radio" name="engagement" value="Undecided" />
+                    <span class="segment-box segment-box--compact">
+                      <span class="segment-dot" aria-hidden="true"></span>
+                      <span>Recommend</span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="form-group">
+                <label for="applicant-bottleneck" class="form-label">
+                  What is the biggest bottleneck in your identity or sound right now?
+                </label>
+                <textarea
+                  id="applicant-bottleneck"
+                  name="bottleneck"
+                  class="form-input form-textarea"
+                  rows="4"
+                  placeholder="Be direct. Where are you right now, what feels off, and what do you want to own next?"
+                  required
+                ></textarea>
+                <span class="field-error" id="error-bottleneck" role="alert"></span>
+              </div>
+
+              <div class="form-status" id="form-status" role="alert" hidden></div>
+
+              <div class="form-submit-row">
+                <button type="submit" id="submit-btn" class="btn-primary btn-submit magnetic-btn">
+                  <span class="btn-label">Submit Application</span>
+                  <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+                </button>
+                <p class="form-footnote">
+                  Delivered directly to contact@lemonmusicgroup.com &middot; Confidential &amp; direct review.
+                </p>
+              </div>
+            </form>
+
+            <!-- Confirmation State (shown without page reload) -->
+            <div
+              id="application-confirmation"
+              class="confirmation-state"
+              hidden
+              tabindex="-1"
+              aria-live="polite"
+            >
+              <p class="confirmation-eyebrow">
+                <span class="accent-dot" aria-hidden="true"></span>
+                APPLICATION RECEIVED
+              </p>
+              <h3 class="confirmation-title" id="confirmation-heading">
+                Thank you.
+              </h3>
+              <p class="confirmation-copy" id="confirmation-message">
+                Your inquiry has been logged. We review every project directly&mdash;if it&rsquo;s a
+                fit, we&rsquo;ll reply within 48 hours.
+              </p>
+              <div class="confirmation-next">
+                <span class="diag-block-label">WHILE WE REVIEW</span>
+                <p class="confirmation-subnote">
+                  Watch the uncut brand psychology breakdowns so we start our first conversation on
+                  the exact same wavelength.
+                </p>
+                <a
+                  href="https://youtube.com/@ugucccio?si=VwLJ8h-khiq6jD3-"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="offer-cta offer-cta--accent"
+                >
+                  <span>Watch Uncut Psychology on YouTube</span>
+                  <span aria-hidden="true">&nearr;</span>
+                </a>
+              </div>
+              <button type="button" class="link-reset" id="reset-form-btn">
+                Submit another inquiry
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 7. FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-copy">&copy; 2026 Lemon Music Group. International.</p>
+      <nav class="footer-links" aria-label="Legal and Contact">
+        <button type="button" class="footer-link" data-modal="imprint">Imprint</button>
+        <span class="footer-sep" aria-hidden="true">/</span>
+        <button type="button" class="footer-link" data-modal="privacy">Privacy Policy</button>
+        <span class="footer-sep" aria-hidden="true">/</span>
+        <button type="button" class="footer-link" data-modal="contact">Contact</button>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Minimal Modal for Footer Placeholders -->
+  <dialog id="info-modal" class="info-modal" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <p class="section-label" id="modal-label">LEGAL</p>
+        <button type="button" class="modal-close" id="modal-close-btn" aria-label="Close dialog">
+          &times;
         </button>
-    </nav>
+      </div>
+      <h3 class="modal-title" id="modal-title">Imprint</h3>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </dialog>
 
-    <!-- Hero Section -->
-    <header class="hero fade-in">
-        <div class="hero-tag">Global Independent Label & Distribution Infrastructure</div>
-        <h1>Scaling Independent Music <span>To Global Markets.</span></h1>
-        <p class="hero-desc">Independent Label, Publishing & Global Distribution. Built for established artists, labels, and media partners.</p>
-        <div class="btn-group">
-            <a href="contact.html" class="btn-primary">Initiate Partnership</a>
-            <a href="shop.html" class="btn-secondary">Audio Assets</a>
-        </div>
-    </header>
-
-    <!-- Authority Metrics -->
-    <section class="metrics-bar fade-in">
-        <div class="metric-item">
-            <h4>150+</h4>
-            <p>Global Digital Outlets</p>
-        </div>
-        <div class="metric-item">
-            <h4>50M+</h4>
-            <p>Aggregated Streams</p>
-        </div>
-        <div class="metric-item">
-            <h4>Tier-1</h4>
-            <p>Sync & Brand Placements</p>
-        </div>
-        <div class="metric-item">
-            <h4>100%</h4>
-            <p>Transparent Rights</p>
-        </div>
-    </section>
-
-    <!-- Capabilities & Loop Shop Integration -->
-    <section class="capabilities fade-in">
-        <div class="section-header">
-            <h2>Core Infrastructure & Assets</h2>
-            <p>Engineered for high-volume rights holders, professional labels, and modern creators.</p>
-        </div>
-        <div class="grid-3">
-            <div class="capability-card">
-                <div>
-                    <h3>Global Distribution</h3>
-                    <p>Direct delivery pipeline to Spotify, Apple Music, Beatport, and over 150 international DSPs with real-time analytics.</p>
-                </div>
-                <a href="distribution.html" class="card-link">Learn More &rarr;</a>
-            </div>
-            <div class="capability-card">
-                <div>
-                    <h3>Sync & Licensing</h3>
-                    <p>Proactive pitching for advertising campaigns, film, television, and gaming networks through direct agency connections.</p>
-                </div>
-                <a href="sync.html" class="card-link">View Placements &rarr;</a>
-            </div>
-            <div class="capability-card">
-                <div>
-                    <h3>Sound & Audio Assets</h3>
-                    <p>Professional production-ready loops, sound kits, and custom stems built specifically for top-tier creators and producers.</p>
-                </div>
-                <a href="shop.html" class="card-link" style="color: #fff;">Open Loop Shop &rarr;</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Footer -->
-    <footer>
-        <p>&copy; 2026 Lemon Music Group. All rights reserved.</p>
-        <div>
-            <a href="shop.html">Audio Assets</a>
-            <a href="contact.html">Inquiries</a>
-        </div>
-    </footer>
-
-    <!-- Script for Mobile Menu & Animations -->
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Mobile Menu Toggle Logic
-            const menuToggle = document.getElementById('menuToggle');
-            const navLinks = document.getElementById('navLinks');
-
-            menuToggle.addEventListener('click', () => {
-                menuToggle.classList.toggle('active');
-                navLinks.classList.toggle('active');
-            });
-
-            // Close menu when clicking any link on mobile
-            navLinks.querySelectorAll('a').forEach(link => {
-                link.addEventListener('click', () => {
-                    menuToggle.classList.remove('active');
-                    navLinks.classList.remove('active');
-                });
-            });
-
-            // Intersection Observer for smooth fades
-            const observer = new IntersectionObserver(entries => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('visible');
-                    }
-                });
-            }, { threshold: 0.1 });
-
-            document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
-            
-            setTimeout(() => {
-                document.querySelector('.hero').classList.add('visible');
-            }, 100);
-        });
-    </script>
-
+  <script src="script.js"></script>
 </body>
 </html>
