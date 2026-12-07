@@ -180,7 +180,7 @@ export function BrandDiagnosticMachine() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-hairline pb-3">
                   <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-lemon">
-                    {diagnosis.code} // READY
+                    {`${diagnosis.code} // READY`}
                   </span>
                   <CheckCircle2 className="h-4 w-4 text-lemon" />
                 </div>

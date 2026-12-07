@@ -40,7 +40,7 @@ export function PsychologyTerminal() {
               03 // VARIABLE REWARD PSYCHOLOGY TERMINAL
             </span>
             <span className="font-mono text-[11px] text-silver">
-              DISPENSED: {String(pressCount + 1).padStart(2, '0')} // {current.code}
+              {`DISPENSED: ${String(pressCount + 1).padStart(2, '0')} // ${current.code}`}
             </span>
           </div>
 
