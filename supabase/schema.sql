@@ -178,6 +178,7 @@ create table if not exists public.orders (
   total_cents integer not null default 0,
   currency text not null default 'EUR',
   status text not null default 'pending' check (status in ('pending', 'paid', 'refunded', 'failed')),
+  ticket_email_sent_at timestamptz,
   created_at timestamptz not null default now()
 );
 

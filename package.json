@@ -16,6 +16,8 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^0.475.0",
     "next": "^15.2.3",
+    "nodemailer": "^6.9.16",
+    "passkit-generator": "^3.3.13",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
+    "@types/nodemailer": "^6.4.17",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

@@ -39,6 +39,19 @@ export async function generateQrDataUrl(payload: string): Promise<string> {
   });
 }
 
+export async function generateQrBuffer(payload: string): Promise<Buffer> {
+  return QRCode.toBuffer(payload, {
+    type: 'png',
+    errorCorrectionLevel: 'M',
+    margin: 2,
+    width: 360,
+    color: {
+      dark: '#0A0A0A',
+      light: '#FFFFFF',
+    },
+  });
+}
+
 export function slugifyEventTitle(title: string): string {
   const base = title
     .toLowerCase()

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { calculateAgeOnDate } from '@/lib/format';
+import { sendTicketEmail } from '@/lib/email';
+import { getTicketsByOrderId } from '@/lib/events-data';
 import { calculatePlatformFeeCents, getStripe } from '@/lib/stripe';
 import { generateTicketCode } from '@/lib/qrcode';
 import { createAdminSupabase, isServerSupabaseConfigured } from '@/lib/supabase/server';
@@ -207,6 +209,17 @@ export async function POST(request: Request) {
             status: 'valid',
           }))
         );
+
+        const hydrated = await getTicketsByOrderId(order.id);
+        if (hydrated.length > 0 && buyerEmail) {
+          const emailRes = await sendTicketEmail({ to: buyerEmail, tickets: hydrated });
+          if (emailRes.sent) {
+            await admin
+              .from('orders')
+              .update({ ticket_email_sent_at: new Date().toISOString() })
+              .eq('id', order.id);
+          }
+        }
       }
 
       return NextResponse.json({ ticketCode: codes[0], orderId: order?.id });

@@ -1,10 +1,12 @@
 import { notFound } from 'next/navigation';
+import { isEmailConfigured } from '@/lib/email';
 import { getEventBySlug, getTicketByCode, getTicketsByOrderId } from '@/lib/events-data';
 import { fulfillCheckoutSession } from '@/lib/fulfillment';
 import { generateQrDataUrl } from '@/lib/qrcode';
 import { getStripe } from '@/lib/stripe';
 import { createAdminSupabase } from '@/lib/supabase/server';
 import type { TicketRecord } from '@/lib/types';
+import { getWalletCapabilities } from '@/lib/wallet';
 import { TicketPassView } from '@/components/tickets/TicketPassView';
 
 export const dynamic = 'force-dynamic';
@@ -99,5 +101,17 @@ export default async function TicketPage({
     }))
   );
 
-  return <TicketPassView passes={passes} isDemo={isDemo} />;
+  const wallet = getWalletCapabilities();
+
+  return (
+    <TicketPassView
+      passes={passes}
+      isDemo={isDemo}
+      capabilities={{
+        appleWallet: wallet.apple,
+        googleWallet: wallet.google,
+        emailEnabled: isEmailConfigured(),
+      }}
+    />
+  );
 }

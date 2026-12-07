@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { sendStudioInquiryAlert } from '@/lib/email';
 import {
   createAdminSupabase,
   createServerSupabase,
@@ -73,6 +74,12 @@ export async function POST(request: Request) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      await sendStudioInquiryAlert({
+        name: parsed.data.name,
+        email: parsed.data.email,
+        identityType: parsed.data.identity_type,
+        message: parsed.data.message,
+      });
       return NextResponse.json({ ok: true, id: data.id }, { status: 201 });
     }
 

@@ -1,4 +1,6 @@
 import type Stripe from 'stripe';
+import { sendTicketEmail } from './email';
+import { getTicketsByOrderId } from './events-data';
 import { generateTicketCode } from './qrcode';
 import { createAdminSupabase } from './supabase/server';
 
@@ -148,6 +150,21 @@ export async function fulfillCheckoutSession(
       status: 'valid',
     }))
   );
+
+  // Send QR ticket email automatically (idempotent once per order)
+  if (buyerEmail) {
+    const hydratedTickets = await getTicketsByOrderId(orderId);
+    if (hydratedTickets.length > 0) {
+      const sent = await sendTicketEmail({ to: buyerEmail, tickets: hydratedTickets });
+      if (sent.sent) {
+        await admin
+          .from('orders')
+          .update({ ticket_email_sent_at: new Date().toISOString() })
+          .eq('id', orderId)
+          .is('ticket_email_sent_at', null);
+      }
+    }
+  }
 
   return { orderId, ticketCodes };
 }
