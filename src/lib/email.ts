@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { formatAgePolicy, formatDobDisplay } from './format';
 import { generateQrBuffer } from './qrcode';
+import { generateTicketPdfBuffer } from './ticket-pdf';
 import type { TicketRecord } from './types';
 import { getWalletCapabilities } from './wallet';
 
@@ -60,13 +61,16 @@ export async function sendTicketEmail(params: {
       ticket: t,
       cid: `lmg-qr-${idx}@lemonmusicgroup.com`,
       filename: `lemon-ticket-${t.ticket_code}.png`,
+      pdfFilename: `lemon-ticket-${t.ticket_code}.pdf`,
       buffer: await generateQrBuffer(t.ticket_code),
+      pdfBuffer: await generateTicketPdfBuffer(t),
     }))
   );
 
   const ticketCardsHtml = qrItems
     .map(({ ticket, cid }, idx) => {
       const passUrl = `${siteUrl}/tickets/${encodeURIComponent(ticket.ticket_code)}`;
+      const downloadUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/download`;
       const calendarUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/calendar`;
       const appleUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/wallet/apple`;
       const googleUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/wallet/google`;
@@ -99,8 +103,11 @@ export async function sendTicketEmail(params: {
           </p>
 
           <div style="text-align:center;margin-top:16px;">
-            <a href="${passUrl}" style="display:inline-block;background:#FF3B9A;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;border:2px solid #111111;margin:4px;">
-              Open QR Pass &amp; Wallet
+            <a href="${downloadUrl}" style="display:inline-block;background:#FF3B9A;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;border:2px solid #111111;margin:4px;">
+              Download Ticket (PDF)
+            </a>
+            <a href="${passUrl}" style="display:inline-block;background:#FFFFFF;color:#111111;text-decoration:none;font-weight:700;font-size:13px;padding:12px 18px;border-radius:999px;border:2px solid #111111;margin:4px;">
+              Open Live Pass
             </a>
             ${
               wallet.apple
@@ -159,11 +166,17 @@ export async function sendTicketEmail(params: {
           to: [params.to],
           subject,
           html,
-          attachments: qrItems.map((item) => ({
-            filename: item.filename,
-            content: item.buffer.toString('base64'),
-            content_id: item.cid,
-          })),
+          attachments: [
+            ...qrItems.map((item) => ({
+              filename: item.filename,
+              content: item.buffer.toString('base64'),
+              content_id: item.cid,
+            })),
+            ...qrItems.map((item) => ({
+              filename: item.pdfFilename,
+              content: item.pdfBuffer.toString('base64'),
+            })),
+          ],
         }),
       });
 
@@ -190,11 +203,17 @@ export async function sendTicketEmail(params: {
       to: params.to,
       subject,
       html,
-      attachments: qrItems.map((item) => ({
-        filename: item.filename,
-        content: item.buffer,
-        cid: item.cid,
-      })),
+      attachments: [
+        ...qrItems.map((item) => ({
+          filename: item.filename,
+          content: item.buffer,
+          cid: item.cid,
+        })),
+        ...qrItems.map((item) => ({
+          filename: item.pdfFilename,
+          content: item.pdfBuffer,
+        })),
+      ],
     });
 
     return { sent: true, provider };

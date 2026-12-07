@@ -336,23 +336,31 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
                 )}
 
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSaveMobilePassCard(ticket, qrDataUrl)}
+                  <a
+                    href={`/api/tickets/${encodeURIComponent(ticket.ticket_code)}/download`}
                     className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-ink"
                   >
                     <Download className="h-4 w-4" />
-                    Save Mobile Pass (PNG)
-                  </button>
+                    Download Ticket (PDF)
+                  </a>
 
-                  <a
-                    href={`/api/tickets/${encodeURIComponent(ticket.ticket_code)}/calendar`}
+                  <button
+                    type="button"
+                    onClick={() => handleSaveMobilePassCard(ticket, qrDataUrl)}
                     className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-white px-5 py-3 text-xs font-semibold text-ink transition-colors hover:bg-pinksoft"
                   >
-                    <CalendarPlus className="h-4 w-4" />
-                    Add to Calendar (.ics)
-                  </a>
+                    <Download className="h-4 w-4" />
+                    Save Image Pass (PNG)
+                  </button>
                 </div>
+
+                <a
+                  href={`/api/tickets/${encodeURIComponent(ticket.ticket_code)}/calendar`}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-white px-5 py-2.5 text-xs font-semibold text-ink transition-colors hover:bg-pinksoft"
+                >
+                  <CalendarPlus className="h-4 w-4" />
+                  Add to Calendar (.ics)
+                </a>
 
                 {capabilities.emailEnabled && !isDemo && (
                   <button
