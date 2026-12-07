@@ -1,0 +1,119 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createServerSupabase } from '@/lib/supabase/server';
+
+const tierUpdateSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1).max(120),
+  description: z.string().max(400).nullable().optional(),
+  price_cents: z.number().int().min(0).max(5000000),
+  quantity_total: z.number().int().min(1).max(100000),
+  sort_order: z.number().int().min(0).default(0),
+});
+
+const patchEventSchema = z.object({
+  title: z.string().min(2).max(160),
+  subtitle: z.string().max(220).nullable().optional(),
+  description: z.string().max(4000).default(''),
+  event_date: z.string().datetime(),
+  doors_time: z.string().max(40).nullable().optional(),
+  venue_name: z.string().min(1).max(160),
+  city: z.string().min(1).max(100),
+  country: z.string().min(1).max(100).default('International'),
+  cover_image_url: z.string().url().nullable().optional(),
+  tiers: z.array(tierUpdateSchema).min(1).max(10).optional(),
+});
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const supabase = await createServerSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = patchEventSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid event fields.' }, { status: 400 });
+    }
+
+    const { data: updatedEvent, error: updateErr } = await supabase
+      .from('events')
+      .update({
+        title: parsed.data.title,
+        subtitle: parsed.data.subtitle ?? null,
+        description: parsed.data.description,
+        event_date: parsed.data.event_date,
+        doors_time: parsed.data.doors_time ?? null,
+        venue_name: parsed.data.venue_name,
+        city: parsed.data.city,
+        country: parsed.data.country,
+        cover_image_url: parsed.data.cover_image_url ?? null,
+      })
+      .eq('id', id)
+      .eq('organizer_id', user.id)
+      .select('*')
+      .single();
+
+    if (updateErr || !updatedEvent) {
+      return NextResponse.json(
+        { error: updateErr?.message || 'Event not found or unauthorized.' },
+        { status: 404 }
+      );
+    }
+
+    if (parsed.data.tiers) {
+      for (const [idx, tier] of parsed.data.tiers.entries()) {
+        if (tier.id) {
+          await supabase
+            .from('ticket_tiers')
+            .update({
+              name: tier.name,
+              description: tier.description ?? null,
+              price_cents: tier.price_cents,
+              quantity_total: tier.quantity_total,
+              sort_order: idx,
+            })
+            .eq('id', tier.id)
+            .eq('event_id', id);
+        } else {
+          await supabase.from('ticket_tiers').insert({
+            event_id: id,
+            name: tier.name,
+            description: tier.description ?? null,
+            price_cents: tier.price_cents,
+            quantity_total: tier.quantity_total,
+            sort_order: idx,
+            is_active: true,
+          });
+        }
+      }
+    }
+
+    const { data: freshTiers } = await supabase
+      .from('ticket_tiers')
+      .select('*')
+      .eq('event_id', id)
+      .order('sort_order', { ascending: true });
+
+    return NextResponse.json({
+      event: {
+        ...updatedEvent,
+        ticket_tiers: freshTiers || [],
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: 'Invalid update payload.' }, { status: 400 });
+  }
+}

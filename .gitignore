@@ -1,5 +1,19 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+
+# Env
+.env
+.env*.local
+
+# Misc
 .DS_Store
-Thumbs.db
 *.log
-.vscode/
-.idea/
+.vercel
+next-env.d.ts
