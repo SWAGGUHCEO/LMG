@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Lemon Music Group — Supabase PostgreSQL Schema, RLS Policies & Storage
--- Run this entire script inside the Supabase SQL Editor (Free Tier Ready).
+-- Hardened for Production (Postgres 17 + Supabase Free Tier)
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -25,7 +25,7 @@ create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.profiles (id, email, full_name, role)
@@ -42,6 +42,8 @@ begin
   return new;
 end;
 $$;
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -66,7 +68,7 @@ set role = case
 end;
 
 -- ----------------------------------------------------------------------------
--- 2. STUDIO INQUIRIES (High-Ticket Creative Direction / Brand Psychology)
+-- 2. STUDIO INQUIRIES (Creative Direction / Executive Production / Brand Psychology)
 -- ----------------------------------------------------------------------------
 create table if not exists public.studio_inquiries (
   id uuid primary key default gen_random_uuid(),
@@ -85,9 +87,11 @@ create table if not exists public.studio_inquiries (
 
 create index if not exists idx_studio_inquiries_created_at
   on public.studio_inquiries (created_at desc);
+create index if not exists idx_studio_inquiries_user_id
+  on public.studio_inquiries (user_id);
 
 -- ----------------------------------------------------------------------------
--- 3. EVENTS ("Connect the World" Event Drops)
+-- 3. EVENTS (Event Drops & Ticketing)
 -- ----------------------------------------------------------------------------
 create table if not exists public.events (
   id uuid primary key default gen_random_uuid(),
@@ -100,7 +104,7 @@ create table if not exists public.events (
   doors_time text,
   venue_name text not null,
   city text not null,
-  country text not null default 'International',
+  country text not null default 'Germany',
   cover_image_url text,
   currency text not null default 'EUR',
   status text not null default 'published' check (status in ('draft', 'published', 'sold_out', 'archived')),
@@ -109,7 +113,6 @@ create table if not exists public.events (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_events_slug on public.events (slug);
 create index if not exists idx_events_organizer on public.events (organizer_id);
 create index if not exists idx_events_status_date on public.events (status, event_date asc);
 
@@ -131,16 +134,20 @@ create table if not exists public.ticket_tiers (
 
 create index if not exists idx_ticket_tiers_event on public.ticket_tiers (event_id, sort_order asc);
 
--- Atomic ticket tier reservation (called from Stripe webhook via service role)
+-- Atomic ticket tier reservation (service_role only — called from checkout/webhook)
 create or replace function public.increment_tier_sold(p_tier_id uuid, p_quantity integer)
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   updated_rows integer;
 begin
+  if p_quantity is null or p_quantity <= 0 then
+    return false;
+  end if;
+
   update public.ticket_tiers
   set quantity_sold = quantity_sold + p_quantity
   where id = p_tier_id
@@ -151,8 +158,11 @@ begin
 end;
 $$;
 
+revoke execute on function public.increment_tier_sold(uuid, integer) from public, anon, authenticated;
+grant execute on function public.increment_tier_sold(uuid, integer) to service_role;
+
 -- ----------------------------------------------------------------------------
--- 5. ORDERS (Stripe Connect Checkout Sessions)
+-- 5. ORDERS (Stripe Checkout & Connect Sessions)
 -- ----------------------------------------------------------------------------
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
@@ -170,7 +180,6 @@ create table if not exists public.orders (
 );
 
 create index if not exists idx_orders_event on public.orders (event_id, created_at desc);
-create index if not exists idx_orders_session on public.orders (stripe_checkout_session_id);
 
 -- ----------------------------------------------------------------------------
 -- 6. TICKETS (Unique Scannable QR Passes)
@@ -189,9 +198,10 @@ create table if not exists public.tickets (
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_tickets_code on public.tickets (ticket_code);
 create index if not exists idx_tickets_event on public.tickets (event_id, created_at desc);
 create index if not exists idx_tickets_order on public.tickets (order_id);
+create index if not exists idx_tickets_tier on public.tickets (tier_id);
+create index if not exists idx_tickets_checked_in_by on public.tickets (checked_in_by);
 
 -- ----------------------------------------------------------------------------
 -- 7. UPDATED_AT TIMESTAMP HELPER
@@ -199,6 +209,7 @@ create index if not exists idx_tickets_order on public.tickets (order_id);
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -217,7 +228,7 @@ create trigger touch_events_updated_at
   for each row execute function public.touch_updated_at();
 
 -- ----------------------------------------------------------------------------
--- 8. ROW-LEVEL SECURITY (RLS) POLICIES
+-- 8. ROW-LEVEL SECURITY (RLS) POLICIES & LEAST-PRIVILEGE GRANTS
 -- ----------------------------------------------------------------------------
 alter table public.profiles enable row level security;
 alter table public.studio_inquiries enable row level security;
@@ -226,47 +237,69 @@ alter table public.ticket_tiers enable row level security;
 alter table public.orders enable row level security;
 alter table public.tickets enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant insert on public.studio_inquiries to anon, authenticated;
+grant select, update on public.studio_inquiries to authenticated;
+grant select on public.events to anon;
+grant select, insert, update, delete on public.events to authenticated;
+grant select on public.ticket_tiers to anon;
+grant select, insert, update, delete on public.ticket_tiers to authenticated;
+grant select on public.orders to authenticated;
+grant select, update on public.tickets to authenticated;
+
 -- PROFILES
 drop policy if exists "Users read own profile" on public.profiles;
 create policy "Users read own profile"
   on public.profiles for select
-  using (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id);
 
 drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile"
   on public.profiles for update
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id)
+  with check (
+    (select auth.uid()) = id
+    and role = (select p.role from public.profiles p where p.id = (select auth.uid()))
+    and zero_fee_tickets_remaining = (
+      select p.zero_fee_tickets_remaining from public.profiles p where p.id = (select auth.uid())
+    )
+  );
 
 -- STUDIO INQUIRIES
 drop policy if exists "Anyone can submit studio inquiry" on public.studio_inquiries;
 create policy "Anyone can submit studio inquiry"
   on public.studio_inquiries for insert
-  with check (true);
+  to anon, authenticated
+  with check (user_id is null or user_id = (select auth.uid()));
 
 drop policy if exists "Admins read studio inquiries" on public.studio_inquiries;
 create policy "Admins read studio inquiries"
   on public.studio_inquiries for select
+  to authenticated
   using (
     exists (
       select 1 from public.profiles p
-      where p.id = auth.uid() and p.role = 'admin'
+      where p.id = (select auth.uid()) and p.role = 'admin'
     )
   );
 
 drop policy if exists "Admins update studio inquiries" on public.studio_inquiries;
 create policy "Admins update studio inquiries"
   on public.studio_inquiries for update
+  to authenticated
   using (
     exists (
       select 1 from public.profiles p
-      where p.id = auth.uid() and p.role = 'admin'
+      where p.id = (select auth.uid()) and p.role = 'admin'
     )
   )
   with check (
     exists (
       select 1 from public.profiles p
-      where p.id = auth.uid() and p.role = 'admin'
+      where p.id = (select auth.uid()) and p.role = 'admin'
     )
   );
 
@@ -274,60 +307,89 @@ create policy "Admins update studio inquiries"
 drop policy if exists "Public reads published events" on public.events;
 create policy "Public reads published events"
   on public.events for select
-  using (status in ('published', 'sold_out') or organizer_id = auth.uid());
+  to anon, authenticated
+  using (status in ('published', 'sold_out') or organizer_id = (select auth.uid()));
 
 drop policy if exists "Organizers create own events" on public.events;
 create policy "Organizers create own events"
   on public.events for insert
-  with check (organizer_id = auth.uid());
+  to authenticated
+  with check (organizer_id = (select auth.uid()));
 
 drop policy if exists "Organizers update own events" on public.events;
 create policy "Organizers update own events"
   on public.events for update
-  using (organizer_id = auth.uid())
-  with check (organizer_id = auth.uid());
+  to authenticated
+  using (organizer_id = (select auth.uid()))
+  with check (organizer_id = (select auth.uid()));
 
 drop policy if exists "Organizers delete own events" on public.events;
 create policy "Organizers delete own events"
   on public.events for delete
-  using (organizer_id = auth.uid());
+  to authenticated
+  using (organizer_id = (select auth.uid()));
 
 -- TICKET TIERS
 drop policy if exists "Public reads tiers of visible events" on public.ticket_tiers;
 create policy "Public reads tiers of visible events"
   on public.ticket_tiers for select
+  to anon, authenticated
   using (
     exists (
       select 1 from public.events e
       where e.id = ticket_tiers.event_id
-        and (e.status in ('published', 'sold_out') or e.organizer_id = auth.uid())
+        and (e.status in ('published', 'sold_out') or e.organizer_id = (select auth.uid()))
     )
   );
 
-drop policy if exists "Organizers manage own event tiers" on public.ticket_tiers;
-create policy "Organizers manage own event tiers"
-  on public.ticket_tiers for all
+drop policy if exists "Organizers insert own event tiers" on public.ticket_tiers;
+create policy "Organizers insert own event tiers"
+  on public.ticket_tiers for insert
+  to authenticated
+  with check (
+    exists (
+      select 1 from public.events e
+      where e.id = ticket_tiers.event_id and e.organizer_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Organizers update own event tiers" on public.ticket_tiers;
+create policy "Organizers update own event tiers"
+  on public.ticket_tiers for update
+  to authenticated
   using (
     exists (
       select 1 from public.events e
-      where e.id = ticket_tiers.event_id and e.organizer_id = auth.uid()
+      where e.id = ticket_tiers.event_id and e.organizer_id = (select auth.uid())
     )
   )
   with check (
     exists (
       select 1 from public.events e
-      where e.id = ticket_tiers.event_id and e.organizer_id = auth.uid()
+      where e.id = ticket_tiers.event_id and e.organizer_id = (select auth.uid())
     )
   );
 
--- ORDERS (Organizers read orders for their own events; writes via service role webhook)
-drop policy if exists "Organizers read own event orders" on public.orders;
-create policy "Organizers read own event orders"
-  on public.orders for select
+drop policy if exists "Organizers delete own event tiers" on public.ticket_tiers;
+create policy "Organizers delete own event tiers"
+  on public.ticket_tiers for delete
+  to authenticated
   using (
     exists (
       select 1 from public.events e
-      where e.id = orders.event_id and e.organizer_id = auth.uid()
+      where e.id = ticket_tiers.event_id and e.organizer_id = (select auth.uid())
+    )
+  );
+
+-- ORDERS (Organizers read orders for their own events; writes via service_role)
+drop policy if exists "Organizers read own event orders" on public.orders;
+create policy "Organizers read own event orders"
+  on public.orders for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.events e
+      where e.id = orders.event_id and e.organizer_id = (select auth.uid())
     )
   );
 
@@ -335,26 +397,28 @@ create policy "Organizers read own event orders"
 drop policy if exists "Organizers read own event tickets" on public.tickets;
 create policy "Organizers read own event tickets"
   on public.tickets for select
+  to authenticated
   using (
     exists (
       select 1 from public.events e
-      where e.id = tickets.event_id and e.organizer_id = auth.uid()
+      where e.id = tickets.event_id and e.organizer_id = (select auth.uid())
     )
   );
 
 drop policy if exists "Organizers update check-in status on own events" on public.tickets;
 create policy "Organizers update check-in status on own events"
   on public.tickets for update
+  to authenticated
   using (
     exists (
       select 1 from public.events e
-      where e.id = tickets.event_id and e.organizer_id = auth.uid()
+      where e.id = tickets.event_id and e.organizer_id = (select auth.uid())
     )
   )
   with check (
     exists (
       select 1 from public.events e
-      where e.id = tickets.event_id and e.organizer_id = auth.uid()
+      where e.id = tickets.event_id and e.organizer_id = (select auth.uid())
     )
   );
 
@@ -374,22 +438,36 @@ on conflict (id) do nothing;
 drop policy if exists "Public reads event cover images" on storage.objects;
 create policy "Public reads event cover images"
   on storage.objects for select
+  to anon, authenticated
   using (bucket_id = 'event-covers');
 
 drop policy if exists "Authenticated organizers upload own event covers" on storage.objects;
 create policy "Authenticated organizers upload own event covers"
   on storage.objects for insert
+  to authenticated
   with check (
     bucket_id = 'event-covers'
-    and auth.role() = 'authenticated'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Authenticated organizers update own event covers" on storage.objects;
+create policy "Authenticated organizers update own event covers"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'event-covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'event-covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "Organizers delete own event covers" on storage.objects;
 create policy "Organizers delete own event covers"
   on storage.objects for delete
+  to authenticated
   using (
     bucket_id = 'event-covers'
-    and auth.role() = 'authenticated'
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
