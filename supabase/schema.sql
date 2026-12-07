@@ -466,6 +466,64 @@ create policy "Authenticated organizers update own event covers"
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
+-- ----------------------------------------------------------------------------
+-- 10. PROMO CODES (Single-Use & Limited Discount Codes)
+-- ----------------------------------------------------------------------------
+create table if not exists public.promo_codes (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  percent_off integer not null check (percent_off >= 1 and percent_off <= 100),
+  max_redemptions integer not null default 1 check (max_redemptions >= 1),
+  times_redeemed integer not null default 0 check (times_redeemed >= 0 and times_redeemed <= max_redemptions),
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.promo_codes enable row level security;
+grant select, insert, update, delete on public.promo_codes to authenticated;
+
+drop policy if exists "Admins manage promo codes" on public.promo_codes;
+create policy "Admins manage promo codes"
+  on public.promo_codes for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  );
+
+create or replace function public.redeem_promo_code(p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  updated_rows integer;
+begin
+  update public.promo_codes
+  set
+    times_redeemed = times_redeemed + 1,
+    is_active = case when times_redeemed + 1 >= max_redemptions then false else is_active end
+  where upper(code) = upper(trim(p_code))
+    and is_active = true
+    and times_redeemed < max_redemptions;
+
+  get diagnostics updated_rows = row_count;
+  return updated_rows > 0;
+end;
+$$;
+
+revoke execute on function public.redeem_promo_code(text) from public, anon, authenticated;
+grant execute on function public.redeem_promo_code(text) to service_role;
+
 drop policy if exists "Organizers delete own event covers" on storage.objects;
 create policy "Organizers delete own event covers"
   on storage.objects for delete

@@ -15,6 +15,7 @@ const checkoutSchema = z.object({
   buyerDob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date of birth.'),
   buyerEmail: z.string().trim().email('Enter a valid email address.').max(180),
   idConfirmed: z.literal(true),
+  promoCode: z.string().trim().max(40).optional(),
 });
 
 export async function POST(request: Request) {
@@ -29,7 +30,11 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0]?.message;
       return NextResponse.json(
-        { error: firstIssue || 'Please enter your legal name, date of birth, email, and confirm ID check.' },
+        {
+          error:
+            firstIssue ||
+            'Please enter your legal name, date of birth, email, and confirm ID check.',
+        },
         { status: 400 }
       );
     }
@@ -43,6 +48,7 @@ export async function POST(request: Request) {
       buyerLastName,
       buyerDob,
       buyerEmail,
+      promoCode,
     } = parsed.data;
 
     const buyerName = `${buyerFirstName} ${buyerLastName}`.replace(/\s+/g, ' ').trim();
@@ -99,6 +105,25 @@ export async function POST(request: Request) {
       );
     }
 
+    // Optional single-use / site discount code verification
+    let appliedPromo: { code: string; percent_off: number } | null = null;
+    if (promoCode && promoCode.trim().length > 0) {
+      const normalizedCode = promoCode.trim().toUpperCase();
+      const { data: promo } = await admin
+        .from('promo_codes')
+        .select('code, percent_off, max_redemptions, times_redeemed, is_active')
+        .eq('code', normalizedCode)
+        .single();
+
+      if (!promo || !promo.is_active || promo.times_redeemed >= promo.max_redemptions) {
+        return NextResponse.json(
+          { error: 'Invalid or already redeemed discount code.' },
+          { status: 400 }
+        );
+      }
+      appliedPromo = { code: promo.code, percent_off: promo.percent_off };
+    }
+
     const organizer = event.profiles as {
       id: string;
       stripe_account_id: string | null;
@@ -107,10 +132,43 @@ export async function POST(request: Request) {
     } | null;
 
     const currency = (event.currency || 'EUR').toUpperCase();
-    const subtotalCents = tier.price_cents * quantity;
+    const rawSubtotalCents = tier.price_cents * quantity;
+
+    let effectiveTotalCents = rawSubtotalCents;
+    let effectiveUnitAmount = tier.price_cents;
+
+    if (appliedPromo && rawSubtotalCents > 0) {
+      if (appliedPromo.percent_off >= 100) {
+        effectiveTotalCents = 0;
+        effectiveUnitAmount = 0;
+      } else {
+        const discountedTotal = Math.round(
+          (rawSubtotalCents * (100 - appliedPromo.percent_off)) / 100
+        );
+        // Stripe live minimum charge is 50 cents (€0.50 / $0.50 / £0.50)
+        effectiveTotalCents = Math.max(50, discountedTotal);
+        effectiveUnitAmount = Math.max(
+          Math.ceil(50 / quantity),
+          Math.round((tier.price_cents * (100 - appliedPromo.percent_off)) / 100)
+        );
+        effectiveTotalCents = effectiveUnitAmount * quantity;
+      }
+    }
 
     // Free ticket instant issuance (0€ checkout without Stripe redirect)
-    if (subtotalCents === 0) {
+    if (effectiveTotalCents === 0) {
+      if (appliedPromo) {
+        const { data: redeemed } = await admin.rpc('redeem_promo_code', {
+          p_code: appliedPromo.code,
+        });
+        if (!redeemed) {
+          return NextResponse.json(
+            { error: 'Discount code has already been redeemed.' },
+            { status: 409 }
+          );
+        }
+      }
+
       const { data: reserved } = await admin.rpc('increment_tier_sold', {
         p_tier_id: tier.id,
         p_quantity: quantity,
@@ -126,7 +184,7 @@ export async function POST(request: Request) {
           buyer_name: buyerName,
           buyer_email: buyerEmail,
           buyer_dob: buyerDob,
-          subtotal_cents: 0,
+          subtotal_cents: rawSubtotalCents,
           platform_fee_cents: 0,
           total_cents: 0,
           currency,
@@ -155,7 +213,7 @@ export async function POST(request: Request) {
     }
 
     const { feeCents, billableTickets } = calculatePlatformFeeCents({
-      unitPriceCents: tier.price_cents,
+      unitPriceCents: effectiveUnitAmount,
       quantity,
       zeroFeeTicketsRemaining: organizer?.zero_fee_tickets_remaining || 0,
     });
@@ -167,16 +225,16 @@ export async function POST(request: Request) {
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      allow_promotion_codes: true,
+      allow_promotion_codes: !appliedPromo,
       customer_email: buyerEmail,
       line_items: [
         {
           quantity,
           price_data: {
             currency: currency.toLowerCase(),
-            unit_amount: tier.price_cents,
+            unit_amount: effectiveUnitAmount,
             product_data: {
-              name: `${event.title} — ${tier.name}`,
+              name: `${event.title} — ${tier.name}${appliedPromo ? ` (${appliedPromo.code} · ${appliedPromo.percent_off}% Off)` : ''}`,
               description: `${event.venue_name}, ${event.city}${minAge > 0 ? ` (${minAge}+ · Photo ID Required)` : ' (Photo ID Required)'}`,
             },
           },
@@ -200,6 +258,7 @@ export async function POST(request: Request) {
         buyerName,
         buyerEmail,
         buyerDob,
+        promoCode: appliedPromo?.code || '',
         platformFeeCents: String(feeCents),
         organizerId: organizer?.id || '',
         coveredZeroFeeTickets: String(coveredZeroFeeTickets),
@@ -214,9 +273,9 @@ export async function POST(request: Request) {
       buyer_email: buyerEmail,
       buyer_dob: buyerDob,
       stripe_checkout_session_id: session.id,
-      subtotal_cents: subtotalCents,
+      subtotal_cents: rawSubtotalCents,
       platform_fee_cents: hasConnectedExpress ? feeCents : 0,
-      total_cents: subtotalCents,
+      total_cents: effectiveTotalCents,
       currency,
       status: 'pending',
     });

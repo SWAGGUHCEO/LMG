@@ -110,6 +110,13 @@ export async function fulfillCheckoutSession(
     p_quantity: quantity,
   });
 
+  // Mark single-use / limited discount code redeemed once payment succeeds
+  if (meta.promoCode) {
+    await admin.rpc('redeem_promo_code', {
+      p_code: meta.promoCode,
+    });
+  }
+
   // Deduct 0%-fee unlock credits if used
   if (organizerId && coveredZeroFee > 0) {
     const { data: orgProfile } = await admin

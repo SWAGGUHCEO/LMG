@@ -28,6 +28,12 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
   const [buyerDob, setBuyerDob] = useState<string>('');
   const [buyerEmail, setBuyerEmail] = useState<string>('');
   const [idConfirmed, setIdConfirmed] = useState<boolean>(false);
+  const [promoInput, setPromoInput] = useState<string>('');
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; percentOff: number } | null>(
+    null
+  );
+  const [promoStatus, setPromoStatus] = useState<string | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,8 +55,43 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
   const fillPercent =
     totalCapacity > 0 ? Math.min(100, Math.round((totalSold / totalCapacity) * 100)) : 0;
 
-  const subtotalCents = selectedTier ? selectedTier.price_cents * quantity : 0;
+  const rawSubtotalCents = selectedTier ? selectedTier.price_cents * quantity : 0;
+  const subtotalCents =
+    appliedPromo && rawSubtotalCents > 0
+      ? appliedPromo.percentOff >= 100
+        ? 0
+        : Math.max(
+            Math.ceil(50 / quantity),
+            Math.round(((selectedTier?.price_cents || 0) * (100 - appliedPromo.percentOff)) / 100)
+          ) * quantity
+      : rawSubtotalCents;
   const maxQty = Math.min(8, Math.max(1, tierRemaining));
+
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) return;
+    setCheckingPromo(true);
+    setPromoStatus(null);
+    try {
+      const res = await fetch('/api/promo/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAppliedPromo(null);
+        setPromoStatus(data.error || 'Invalid discount code.');
+        return;
+      }
+      setAppliedPromo({ code: data.code, percentOff: data.percentOff });
+      setPromoStatus(`${data.code} applied — ${data.percentOff}% off.`);
+    } catch {
+      setPromoStatus('Could not verify code.');
+    } finally {
+      setCheckingPromo(false);
+    }
+  };
 
   const formattedDate = new Date(event.event_date).toLocaleDateString('en-US', {
     weekday: 'short',
@@ -105,6 +146,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
           buyerDob,
           buyerEmail: buyerEmail.trim(),
           idConfirmed: true,
+          promoCode: appliedPromo?.code || undefined,
         }),
       });
 
@@ -391,9 +433,41 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                 </label>
               </div>
 
+              {rawSubtotalCents > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder="Discount code (optional)"
+                      className="flex-1 rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2 font-mono text-xs uppercase text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={checkingPromo || !promoInput.trim()}
+                      onClick={handleApplyPromo}
+                      className="rounded-xl border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-pinksoft disabled:opacity-50"
+                    >
+                      {checkingPromo ? '...' : 'Apply'}
+                    </button>
+                  </div>
+                  {promoStatus && (
+                    <p className="text-[11px] font-semibold text-pinkbg">{promoStatus}</p>
+                  )}
+                </div>
+              )}
+
               <div className="flex items-center justify-between border-t border-ink/10 pt-3 font-sans text-base font-bold text-ink">
                 <span>Total</span>
-                <span>{formatMoney(subtotalCents, event.currency)}</span>
+                <span className="flex items-center gap-2">
+                  {appliedPromo && rawSubtotalCents > subtotalCents && (
+                    <span className="text-xs font-normal text-muted line-through">
+                      {formatMoney(rawSubtotalCents, event.currency)}
+                    </span>
+                  )}
+                  <span>{formatMoney(subtotalCents, event.currency)}</span>
+                </span>
               </div>
 
               {error && (
