@@ -67,7 +67,9 @@ export function CheckinScannerClient({
 
   const verifyTicketCode = useCallback(
     async (rawCode: string) => {
-      const code = rawCode.trim().toUpperCase();
+      const trimmed = rawCode.trim().toUpperCase();
+      const lmgMatch = trimmed.match(/LMG-[A-Z0-9]{4}-[A-Z0-9]{4}/);
+      const code = lmgMatch ? lmgMatch[0] : trimmed;
       if (!code || checkingRef.current) return;
       checkingRef.current = true;
       setChecking(true);
@@ -132,13 +134,32 @@ export function CheckinScannerClient({
           return;
         }
 
-        setTickets((prev) =>
-          prev.map((t) =>
-            t.ticket_code.toUpperCase() === code
-              ? { ...t, status: 'checked_in', checked_in_at: data.checkedInAt }
-              : t
-          )
-        );
+        setTickets((prev) => {
+          const exists = prev.some((t) => t.ticket_code.toUpperCase() === code);
+          if (exists) {
+            return prev.map((t) =>
+              t.ticket_code.toUpperCase() === code
+                ? { ...t, status: 'checked_in', checked_in_at: data.checkedInAt }
+                : t
+            );
+          }
+          return [
+            {
+              id: `scanned-${code}`,
+              order_id: '',
+              event_id: eventId,
+              tier_id: '',
+              ticket_code: code,
+              attendee_name: data.attendeeName || 'Guest',
+              attendee_email: '',
+              status: 'checked_in',
+              checked_in_at: data.checkedInAt,
+              created_at: data.checkedInAt,
+              tier_name: data.tierName || 'Pass',
+            },
+            ...prev,
+          ];
+        });
         playDoorTone(true);
         setFeedback({
           ok: true,
@@ -204,7 +225,7 @@ export function CheckinScannerClient({
 
       ctx.drawImage(videoEl, 0, 0, width, height);
       const imageData = ctx.getImageData(0, 0, width, height);
-      const qr = jsQR(imageData.data, width, height, { inversionAttempts: 'dontInvert' });
+      const qr = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
 
       if (qr?.data && qr.data !== lastScannedRef.current) {
         lastScannedRef.current = qr.data;
@@ -283,7 +304,7 @@ export function CheckinScannerClient({
 
         {cameraActive && (
           <div className="relative overflow-hidden rounded-xl border-2 border-ink bg-ink">
-            <video ref={videoRef} playsInline muted className="h-72 w-full object-cover" />
+            <video ref={videoRef} autoPlay playsInline muted className="h-72 w-full object-cover" />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="h-44 w-44 rounded-2xl border-2 border-white shadow-[0_0_0_999px_rgba(17,17,17,0.35)]" />
             </div>

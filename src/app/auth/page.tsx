@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Chrome } from 'lucide-react';
@@ -10,15 +10,60 @@ function AuthFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get('next') || '/dashboard';
+  const isResetMode = searchParams.get('mode') === 'reset';
+  const urlError = searchParams.get('error');
   const configured = isSupabaseConfigured();
 
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(urlError);
   const [message, setMessage] = useState<string | null>(null);
+
+  // Only show Google button when Google OAuth is enabled in Supabase Auth settings
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) return;
+
+    fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: key },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((settings) => {
+        if (settings?.external?.google === true) {
+          setGoogleEnabled(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    const supabase = createClient();
+    if (!supabase) return;
+
+    setLoading(true);
+    try {
+      const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateErr) throw updateErr;
+      setMessage('Password updated. Redirecting to dashboard...');
+      router.push('/dashboard');
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update password.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,10 +80,10 @@ function AuthFormInner() {
     try {
       if (authTab === 'signup') {
         const { data, error: signUpErr } = await supabase.auth.signUp({
-          email,
+          email: email.trim(),
           password,
           options: {
-            data: { full_name: fullName },
+            data: { full_name: fullName.trim() },
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
           },
         });
@@ -48,10 +93,10 @@ function AuthFormInner() {
           router.refresh();
           return;
         }
-        setMessage('Account created. Check your inbox to confirm your email, then sign in.');
+        setMessage('Account created! Check your inbox to confirm your email, then sign in.');
       } else {
         const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email,
+          email: email.trim(),
           password,
         });
         if (signInErr) throw signInErr;
@@ -78,7 +123,7 @@ function AuthFormInner() {
     setLoading(true);
     try {
       const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/auth?mode=reset')}`,
       });
       if (resetErr) throw resetErr;
       setMessage(`Password reset link sent to ${email.trim()}.`);
@@ -110,6 +155,40 @@ function AuthFormInner() {
     }
   };
 
+  if (isResetMode) {
+    return (
+      <div className="lmg-card p-6 sm:p-8">
+        <h1 className="font-sans text-2xl font-bold text-ink">Set New Password</h1>
+        <p className="mt-1 text-sm text-muted">Choose a new password for your account.</p>
+
+        <form onSubmit={handleUpdatePassword} className="mt-5 space-y-3.5">
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (min 6 characters)"
+            className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
+          />
+
+          {error && <p className="rounded-xl bg-pinksoft px-3 py-2 text-xs text-ink">{error}</p>}
+          {message && (
+            <p className="rounded-xl bg-pinksoft px-3 py-2 text-xs text-ink">{message}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full border-2 border-ink bg-pinkbg px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-60"
+          >
+            {loading ? 'Saving...' : 'Update Password'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="lmg-card p-6 sm:p-8">
       <h1 className="font-sans text-2xl font-bold text-ink">
@@ -126,7 +205,11 @@ function AuthFormInner() {
       <div className="mt-5 grid grid-cols-2 gap-1 rounded-full border-2 border-ink bg-pinksoft p-1 text-xs font-semibold">
         <button
           type="button"
-          onClick={() => setAuthTab('signin')}
+          onClick={() => {
+            setAuthTab('signin');
+            setError(null);
+            setMessage(null);
+          }}
           className={`rounded-full py-2 transition-colors ${
             authTab === 'signin' ? 'bg-ink text-white' : 'text-ink'
           }`}
@@ -135,7 +218,11 @@ function AuthFormInner() {
         </button>
         <button
           type="button"
-          onClick={() => setAuthTab('signup')}
+          onClick={() => {
+            setAuthTab('signup');
+            setError(null);
+            setMessage(null);
+          }}
           className={`rounded-full py-2 transition-colors ${
             authTab === 'signup' ? 'bg-ink text-white' : 'text-ink'
           }`}
@@ -144,15 +231,17 @@ function AuthFormInner() {
         </button>
       </div>
 
-      <button
-        type="button"
-        disabled={loading}
-        onClick={handleGoogleAuth}
-        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-white px-4 py-2.5 text-xs font-semibold text-ink hover:bg-pinksoft"
-      >
-        <Chrome className="h-4 w-4 text-pinkbg" />
-        Continue with Google
-      </button>
+      {googleEnabled && (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={handleGoogleAuth}
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-white px-4 py-2.5 text-xs font-semibold text-ink hover:bg-pinksoft"
+        >
+          <Chrome className="h-4 w-4 text-pinkbg" />
+          Continue with Google
+        </button>
+      )}
 
       <form onSubmit={handleEmailAuth} className="mt-5 space-y-3.5">
         {authTab === 'signup' && (
@@ -179,7 +268,7 @@ function AuthFormInner() {
           minLength={6}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
+          placeholder="Password (min 6 characters)"
           className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
         />
 

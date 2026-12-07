@@ -76,6 +76,25 @@ export async function PATCH(
     }
 
     if (parsed.data.tiers) {
+      const keptIds = new Set(
+        parsed.data.tiers.map((t) => t.id).filter((tid): tid is string => Boolean(tid))
+      );
+
+      const { data: existingTiers } = await supabase
+        .from('ticket_tiers')
+        .select('id')
+        .eq('event_id', id);
+
+      for (const existing of existingTiers || []) {
+        if (!keptIds.has(existing.id)) {
+          await supabase
+            .from('ticket_tiers')
+            .update({ is_active: false })
+            .eq('id', existing.id)
+            .eq('event_id', id);
+        }
+      }
+
       for (const [idx, tier] of parsed.data.tiers.entries()) {
         if (tier.id) {
           await supabase
@@ -86,6 +105,7 @@ export async function PATCH(
               price_cents: tier.price_cents,
               quantity_total: tier.quantity_total,
               sort_order: idx,
+              is_active: true,
             })
             .eq('id', tier.id)
             .eq('event_id', id);
@@ -107,6 +127,7 @@ export async function PATCH(
       .from('ticket_tiers')
       .select('*')
       .eq('event_id', id)
+      .eq('is_active', true)
       .order('sort_order', { ascending: true });
 
     return NextResponse.json({

@@ -61,10 +61,11 @@ export function LiveTicketsModeView({ events }: LiveTicketsModeViewProps) {
           </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
-            {events.slice(0, 6).map((event) => {
+            {events.slice(0, 12).map((event) => {
+              const activeTiers = event.ticket_tiers.filter((t) => t.is_active);
               const lowestPrice =
-                event.ticket_tiers.length > 0
-                  ? Math.min(...event.ticket_tiers.map((t) => t.price_cents))
+                activeTiers.length > 0
+                  ? Math.min(...activeTiers.map((t) => t.price_cents))
                   : 0;
 
               const dateStr = new Date(event.event_date).toLocaleDateString('en-US', {

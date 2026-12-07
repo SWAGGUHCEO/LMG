@@ -121,7 +121,18 @@ export function OrganizerDashboardClient({
     0
   );
   const displayCurrency = events[0]?.currency || 'EUR';
-  const netPayoutCents = Math.max(0, grossRevenueCents - totalTicketsSold * 100);
+  const estimatedFeesCents = events.reduce(
+    (sum, ev) =>
+      sum +
+      ev.ticket_tiers.reduce(
+        (tSum, t) =>
+          tSum +
+          (t.price_cents > 0 ? t.quantity_sold * Math.min(100, Math.round(t.price_cents * 0.2)) : 0),
+        0
+      ),
+    0
+  );
+  const netPayoutCents = Math.max(0, grossRevenueCents - estimatedFeesCents);
 
   const handleCopyLink = (slug: string) => {
     const url = `${window.location.origin}/events/${slug}`;
@@ -197,13 +208,15 @@ export function OrganizerDashboardClient({
     setCurrency((ev.currency as 'EUR' | 'USD' | 'GBP') || 'EUR');
     setCoverImageUrl(ev.cover_image_url || '');
     setTiers(
-      ev.ticket_tiers.map((t) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description || '',
-        priceAmount: String(t.price_cents / 100),
-        quantityTotal: String(t.quantity_total),
-      }))
+      ev.ticket_tiers
+        .filter((t) => t.is_active)
+        .map((t) => ({
+          id: t.id,
+          name: t.name,
+          description: t.description || '',
+          priceAmount: String(t.price_cents / 100),
+          quantityTotal: String(t.quantity_total),
+        }))
     );
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
