@@ -369,25 +369,20 @@
   const modalCloseBtn = document.getElementById('modal-close-btn');
 
   const modalContent = {
-    imprint: {
-      label: 'LEGAL',
-      title: 'Imprint',
-      paragraphs: [
-        'Lemon Music Group — International Creative Direction, Production & Brand Psychology.',
-        'Add your registered business name and address here before final legal review.',
-      ],
-    },
     privacy: {
       label: 'LEGAL',
       title: 'Privacy Policy',
       paragraphs: [
-        'We only use the details you submit in our form to review your project and reply to you.',
+        'Controller: Lemon Music Group — Owner: Kingsley Poku (Sole Proprietorship / Einzelunternehmen, Germany, operating internationally).',
+        'We only use the details you submit in our application form to review your project and reply to you. Contact us anytime to request deletion of your data.',
       ],
+      email: CONTACT_EMAIL,
     },
     contact: {
       label: 'DIRECT',
       title: 'Contact',
-      paragraphs: ['Use the quick form above for projects, or email us directly:'],
+      paragraphs: ['Use the quick form above for projects, or reach Kingsley Poku directly:'],
+      phone: '+49 152 58402132',
       email: CONTACT_EMAIL,
     },
   };
@@ -407,8 +402,19 @@
           modalBody.appendChild(p);
         });
 
+        if (data.phone) {
+          const p = document.createElement('p');
+          p.appendChild(document.createTextNode('Phone: '));
+          const phoneLink = document.createElement('a');
+          phoneLink.href = `tel:${data.phone.replace(/\s+/g, '')}`;
+          phoneLink.textContent = data.phone;
+          p.appendChild(phoneLink);
+          modalBody.appendChild(p);
+        }
+
         if (data.email) {
           const p = document.createElement('p');
+          p.appendChild(document.createTextNode('Email: '));
           const link = document.createElement('a');
           link.href = `mailto:${data.email}`;
           link.textContent = data.email;
