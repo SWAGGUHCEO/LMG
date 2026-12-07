@@ -18,8 +18,15 @@ export default async function CheckinPage({
     const demoTickets = DEMO_TICKETS.filter((t) => t.event_id === demoEvent.id);
     return (
       <CheckinScannerClient
-        eventId={demoEvent.id}
-        eventTitle={demoEvent.title}
+        events={[
+          {
+            id: demoEvent.id,
+            title: demoEvent.title,
+            event_date: demoEvent.event_date,
+            min_age: demoEvent.min_age,
+          },
+        ]}
+        initialEventId={demoEvent.id}
         initialTickets={demoTickets.length > 0 ? demoTickets : DEMO_TICKETS}
         isDemo
       />
@@ -32,11 +39,11 @@ export default async function CheckinPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect('/auth');
+  if (!user) redirect(`/auth?next=/dashboard/checkin/${eventId}`);
 
   const { data: ev } = await supabase
     .from('events')
-    .select('id, title, organizer_id')
+    .select('id, title, organizer_id, event_date, min_age')
     .eq('id', eventId)
     .single();
 
@@ -58,6 +65,7 @@ export default async function CheckinPage({
     ticket_code: String(row.ticket_code),
     attendee_name: String(row.attendee_name),
     attendee_email: String(row.attendee_email),
+    attendee_dob: (row.attendee_dob as string) || null,
     status: row.status as TicketRecord['status'],
     checked_in_at: (row.checked_in_at as string) || null,
     created_at: String(row.created_at),
@@ -66,8 +74,15 @@ export default async function CheckinPage({
 
   return (
     <CheckinScannerClient
-      eventId={ev.id}
-      eventTitle={ev.title}
+      events={[
+        {
+          id: ev.id,
+          title: ev.title,
+          event_date: ev.event_date,
+          min_age: typeof ev.min_age === 'number' ? ev.min_age : 0,
+        },
+      ]}
+      initialEventId={ev.id}
       initialTickets={tickets}
       isDemo={false}
     />

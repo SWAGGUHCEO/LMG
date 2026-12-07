@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isOwnerAdminEmail } from '@/lib/format';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 
 const patchInquirySchema = z.object({
   status: z.enum(['new', 'reviewing', 'accepted', 'archived']),
 });
-
-const OWNER_EMAIL = 'contact@lemonmusicgroup.com';
 
 export async function PATCH(
   request: Request,
@@ -32,8 +31,7 @@ export async function PATCH(
     .eq('id', user.id)
     .single();
 
-  const isAdmin =
-    profile?.role === 'admin' || user.email?.toLowerCase() === OWNER_EMAIL;
+  const isAdmin = profile?.role === 'admin' || isOwnerAdminEmail(user.email);
 
   if (!isAdmin) {
     return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });

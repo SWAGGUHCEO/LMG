@@ -3,7 +3,7 @@ import { createAdminSupabase, createServerSupabase, isServerSupabaseConfigured }
 import type { EventDrop, TicketRecord } from './types';
 
 function mapTicketRow(row: Record<string, unknown>): TicketRecord {
-  const ev = row.events as Record<string, string> | null;
+  const ev = row.events as Record<string, unknown> | null;
   const tier = row.ticket_tiers as Record<string, string> | null;
   return {
     id: String(row.id),
@@ -13,14 +13,16 @@ function mapTicketRow(row: Record<string, unknown>): TicketRecord {
     ticket_code: String(row.ticket_code),
     attendee_name: String(row.attendee_name),
     attendee_email: String(row.attendee_email),
+    attendee_dob: (row.attendee_dob as string) || null,
     status: row.status as TicketRecord['status'],
     checked_in_at: (row.checked_in_at as string) || null,
     created_at: String(row.created_at),
     tier_name: tier?.name || 'General Pass',
-    event_title: ev?.title || 'Lemon Event',
-    event_date: ev?.event_date || new Date().toISOString(),
-    venue_name: ev?.venue_name || 'TBA',
-    city: ev?.city || 'International',
+    event_title: (ev?.title as string) || 'Lemon Event',
+    event_date: (ev?.event_date as string) || new Date().toISOString(),
+    event_min_age: typeof ev?.min_age === 'number' ? ev.min_age : 0,
+    venue_name: (ev?.venue_name as string) || 'TBA',
+    city: (ev?.city as string) || 'International',
   };
 }
 
@@ -49,6 +51,7 @@ export async function getPublishedEvents(): Promise<{
 
     const normalized: EventDrop[] = ((data as EventDrop[]) || []).map((ev) => ({
       ...ev,
+      min_age: typeof ev.min_age === 'number' ? ev.min_age : 0,
       ticket_tiers: [...(ev.ticket_tiers || [])].sort((a, b) => a.sort_order - b.sort_order),
     }));
 
@@ -77,6 +80,7 @@ export async function getEventBySlug(slug: string): Promise<{
           return {
             event: {
               ...ev,
+              min_age: typeof ev.min_age === 'number' ? ev.min_age : 0,
               ticket_tiers: [...(ev.ticket_tiers || [])].sort(
                 (a, b) => a.sort_order - b.sort_order
               ),
@@ -101,7 +105,7 @@ export async function getTicketsByOrderId(orderId: string): Promise<TicketRecord
 
   const { data } = await admin
     .from('tickets')
-    .select('*, events(title, event_date, venue_name, city), ticket_tiers(name)')
+    .select('*, events(title, event_date, min_age, venue_name, city), ticket_tiers(name)')
     .eq('order_id', orderId)
     .order('created_at', { ascending: true });
 
@@ -117,7 +121,7 @@ export async function getTicketByCode(code: string): Promise<{
     try {
       const { data } = await admin
         .from('tickets')
-        .select('*, events(title, event_date, venue_name, city), ticket_tiers(name)')
+        .select('*, events(title, event_date, min_age, venue_name, city), ticket_tiers(name)')
         .eq('ticket_code', code.toUpperCase())
         .single();
 

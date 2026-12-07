@@ -241,6 +241,7 @@ export const DEMO_EVENTS: EventDrop[] = [
     country: 'Germany',
     cover_image_url: null,
     currency: 'USD',
+    min_age: 18,
     status: 'published',
     featured: true,
     ticket_tiers: [
@@ -294,6 +295,7 @@ export const DEMO_EVENTS: EventDrop[] = [
     country: 'United Kingdom',
     cover_image_url: null,
     currency: 'USD',
+    min_age: 18,
     status: 'published',
     featured: true,
     ticket_tiers: [
@@ -336,6 +338,7 @@ export const DEMO_EVENTS: EventDrop[] = [
     country: 'Japan',
     cover_image_url: null,
     currency: 'USD',
+    min_age: 18,
     status: 'published',
     featured: false,
     ticket_tiers: [

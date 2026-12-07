@@ -3,12 +3,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import jsQR from 'jsqr';
-import { ArrowLeft, Camera, CameraOff, CheckCircle2, XCircle, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  XCircle,
+  Search,
+  ShieldCheck,
+  Plus,
+} from 'lucide-react';
+import { calculateAgeOnDate, formatAgePolicy, formatDobDisplay } from '@/lib/format';
 import type { TicketRecord } from '@/lib/types';
 
+export interface ScannerEventOption {
+  id: string;
+  title: string;
+  event_date: string;
+  min_age: number;
+}
+
 interface CheckinScannerClientProps {
-  eventId: string;
-  eventTitle: string;
+  events: ScannerEventOption[];
+  initialEventId: string;
   initialTickets: TicketRecord[];
   isDemo: boolean;
 }
@@ -16,6 +33,9 @@ interface CheckinScannerClientProps {
 interface ScanFeedback {
   ok: boolean;
   headline: string;
+  attendeeName?: string;
+  attendeeDob?: string | null;
+  tierName?: string;
   detail: string;
   code: string;
 }
@@ -44,11 +64,14 @@ function playDoorTone(ok: boolean) {
 }
 
 export function CheckinScannerClient({
-  eventId,
-  eventTitle,
+  events,
+  initialEventId,
   initialTickets,
   isDemo,
 }: CheckinScannerClientProps) {
+  const [selectedEventId, setSelectedEventId] = useState<string>(
+    initialEventId || events[0]?.id || ''
+  );
   const [tickets, setTickets] = useState<TicketRecord[]>(initialTickets);
   const [codeInput, setCodeInput] = useState('');
   const [search, setSearch] = useState('');
@@ -63,20 +86,26 @@ export function CheckinScannerClient({
   const lastScannedRef = useRef<string>('');
   const checkingRef = useRef<boolean>(false);
 
-  const checkedInCount = tickets.filter((t) => t.status === 'checked_in').length;
+  const activeEvent = events.find((e) => e.id === selectedEventId) || events[0] || null;
+  const eventTickets = activeEvent
+    ? tickets.filter((t) => t.event_id === activeEvent.id)
+    : [];
+  const checkedInCount = eventTickets.filter((t) => t.status === 'checked_in').length;
 
   const verifyTicketCode = useCallback(
     async (rawCode: string) => {
+      if (!activeEvent) return;
       const trimmed = rawCode.trim().toUpperCase();
       const lmgMatch = trimmed.match(/LMG-[A-Z0-9]{4}-[A-Z0-9]{4}/);
       const code = lmgMatch ? lmgMatch[0] : trimmed;
       if (!code || checkingRef.current) return;
+
       checkingRef.current = true;
       setChecking(true);
 
       try {
         if (isDemo) {
-          const match = tickets.find((t) => t.ticket_code.toUpperCase() === code);
+          const match = eventTickets.find((t) => t.ticket_code.toUpperCase() === code);
           if (!match) {
             playDoorTone(false);
             setFeedback({
@@ -92,7 +121,10 @@ export function CheckinScannerClient({
             setFeedback({
               ok: false,
               headline: 'Already Checked In',
-              detail: `${match.attendee_name} (${match.tier_name}) already scanned.`,
+              attendeeName: match.attendee_name,
+              attendeeDob: match.attendee_dob,
+              tierName: match.tier_name,
+              detail: 'This QR pass was already scanned.',
               code,
             });
             return;
@@ -108,8 +140,11 @@ export function CheckinScannerClient({
           playDoorTone(true);
           setFeedback({
             ok: true,
-            headline: 'Access Granted',
-            detail: `${match.attendee_name} · ${match.tier_name}`,
+            headline: 'Access Granted — Check Photo ID',
+            attendeeName: match.attendee_name,
+            attendeeDob: match.attendee_dob,
+            tierName: match.tier_name,
+            detail: 'Verify legal name & age against physical government ID.',
             code,
           });
           setCodeInput('');
@@ -119,7 +154,7 @@ export function CheckinScannerClient({
         const res = await fetch('/api/tickets/checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ eventId, ticketCode: code }),
+          body: JSON.stringify({ eventId: activeEvent.id, ticketCode: code }),
         });
         const data = await res.json();
 
@@ -128,6 +163,9 @@ export function CheckinScannerClient({
           setFeedback({
             ok: false,
             headline: data.status === 'already_checked_in' ? 'Already Checked In' : 'Invalid Ticket',
+            attendeeName: data.attendeeName,
+            attendeeDob: data.attendeeDob,
+            tierName: data.tierName,
             detail: data.error || 'Ticket could not be verified.',
             code,
           });
@@ -147,11 +185,12 @@ export function CheckinScannerClient({
             {
               id: `scanned-${code}`,
               order_id: '',
-              event_id: eventId,
+              event_id: activeEvent.id,
               tier_id: '',
               ticket_code: code,
               attendee_name: data.attendeeName || 'Guest',
               attendee_email: '',
+              attendee_dob: data.attendeeDob || null,
               status: 'checked_in',
               checked_in_at: data.checkedInAt,
               created_at: data.checkedInAt,
@@ -163,8 +202,11 @@ export function CheckinScannerClient({
         playDoorTone(true);
         setFeedback({
           ok: true,
-          headline: 'Access Granted',
-          detail: `${data.attendeeName} · ${data.tierName}`,
+          headline: 'Access Granted — Check Photo ID',
+          attendeeName: data.attendeeName,
+          attendeeDob: data.attendeeDob,
+          tierName: data.tierName,
+          detail: 'Verify legal name & age against physical government ID.',
           code,
         });
         setCodeInput('');
@@ -173,7 +215,7 @@ export function CheckinScannerClient({
         setChecking(false);
       }
     },
-    [eventId, isDemo, tickets]
+    [activeEvent, eventTickets, isDemo]
   );
 
   const stopCamera = useCallback(() => {
@@ -192,7 +234,11 @@ export function CheckinScannerClient({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 720 }, height: { ideal: 720 } },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 720 },
+          height: { ideal: 720 },
+        },
       });
       streamRef.current = stream;
       setCameraActive(true);
@@ -241,7 +287,7 @@ export function CheckinScannerClient({
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
-  const filteredTickets = tickets.filter((t) => {
+  const filteredTickets = eventTickets.filter((t) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -251,9 +297,44 @@ export function CheckinScannerClient({
     );
   });
 
+  if (!activeEvent) {
+    return (
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-white hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Dashboard
+        </Link>
+
+        <section className="lmg-card space-y-4 p-8 text-center">
+          <h1 className="font-sans text-2xl font-bold text-ink">Door QR Scanner</h1>
+          <p className="text-sm text-muted">
+            Publish your first event to start scanning attendee QR tickets and checking government
+            IDs at the door.
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/dashboard?create=1"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-6 py-3 text-sm font-semibold text-white hover:bg-ink"
+            >
+              <Plus className="h-4 w-4" />
+              Create Event
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const feedbackAge = feedback?.attendeeDob
+    ? calculateAgeOnDate(feedback.attendeeDob, activeEvent.event_date)
+    : null;
+
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/dashboard"
           className="inline-flex items-center gap-2 text-xs font-semibold text-white hover:underline"
@@ -262,30 +343,75 @@ export function CheckinScannerClient({
           Dashboard
         </Link>
 
-        <span className="rounded-full border-2 border-ink bg-white px-3.5 py-1 font-mono text-xs font-bold text-ink">
-          {checkedInCount} / {tickets.length} Checked In
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border-2 border-ink bg-pinksoft px-3 py-1 font-mono text-xs font-bold text-ink">
+            {formatAgePolicy(activeEvent.min_age)} · ID Check
+          </span>
+          <span className="rounded-full border-2 border-ink bg-white px-3.5 py-1 font-mono text-xs font-bold text-ink">
+            {checkedInCount} / {eventTickets.length} Checked In
+          </span>
+        </div>
       </div>
 
-      <h1 className="font-sans text-3xl font-bold text-white">{eventTitle}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-sans text-3xl font-bold text-white">{activeEvent.title}</h1>
+        {events.length > 1 && (
+          <select
+            value={activeEvent.id}
+            onChange={(e) => {
+              setSelectedEventId(e.target.value);
+              setFeedback(null);
+            }}
+            className="rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink"
+          >
+            {events.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.title} ({formatAgePolicy(ev.min_age)})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
 
       {feedback && (
         <div
-          className={`lmg-card flex items-start gap-3 p-4 ${
-            feedback.ok ? 'bg-white' : 'bg-pinksoft'
+          className={`lmg-card space-y-3 p-5 ${
+            feedback.ok ? 'border-emerald-700 bg-white' : 'bg-pinksoft'
           }`}
         >
-          {feedback.ok ? (
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-          ) : (
-            <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-pinkbg" />
-          )}
-          <div>
-            <p className="font-sans text-sm font-bold text-ink">
-              {feedback.headline} — {feedback.code}
-            </p>
-            <p className="text-xs text-muted">{feedback.detail}</p>
+          <div className="flex items-start gap-3">
+            {feedback.ok ? (
+              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+            ) : (
+              <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-pinkbg" />
+            )}
+            <div className="flex-1">
+              <p className="font-sans text-base font-bold text-ink">{feedback.headline}</p>
+              <p className="font-mono text-xs text-muted">{feedback.code}</p>
+            </div>
           </div>
+
+          {feedback.attendeeName && (
+            <div className="rounded-xl border-2 border-ink bg-pinksoft/60 p-4">
+              <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-pinkbg">
+                <ShieldCheck className="h-4 w-4" />
+                Match Government Photo ID
+              </p>
+              <p className="mt-1 font-sans text-2xl font-bold text-ink">{feedback.attendeeName}</p>
+              <div className="mt-2 flex flex-wrap gap-3 font-mono text-xs font-semibold text-ink">
+                {feedback.attendeeDob && (
+                  <span>
+                    DOB: {formatDobDisplay(feedback.attendeeDob)}
+                    {feedbackAge !== null ? ` (${feedbackAge} yrs)` : ''}
+                  </span>
+                )}
+                {feedback.tierName && <span>Tier: {feedback.tierName}</span>}
+                <span>Policy: {formatAgePolicy(activeEvent.min_age)}</span>
+              </div>
+            </div>
+          )}
+
+          <p className="text-xs text-muted">{feedback.detail}</p>
         </div>
       )}
 
@@ -325,7 +451,7 @@ export function CheckinScannerClient({
             type="text"
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-            placeholder="Scan or type ticket code (e.g. LMG-8K4X-92QP)"
+            placeholder="Scan QR or enter code (e.g. LMG-8K4X-92QP)"
             className="flex-1 rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 font-mono text-xs uppercase text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
           />
           <button
@@ -345,7 +471,7 @@ export function CheckinScannerClient({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search guests by name, email, or code..."
+            placeholder="Search guests by legal name, email, or code..."
             className="w-full rounded-xl border-2 border-ink/20 bg-white py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
           />
         </div>
@@ -356,12 +482,16 @@ export function CheckinScannerClient({
           ) : (
             filteredTickets.map((t) => {
               const done = t.status === 'checked_in';
+              const guestAge = calculateAgeOnDate(t.attendee_dob, activeEvent.event_date);
               return (
                 <div key={t.id} className="flex items-center justify-between gap-3 py-3">
                   <div>
                     <p className="text-sm font-bold text-ink">{t.attendee_name}</p>
                     <p className="font-mono text-xs text-muted">
                       {t.ticket_code} · {t.tier_name}
+                      {t.attendee_dob
+                        ? ` · DOB ${formatDobDisplay(t.attendee_dob)}${guestAge !== null ? ` (${guestAge}y)` : ''}`
+                        : ''}
                     </p>
                   </div>
 

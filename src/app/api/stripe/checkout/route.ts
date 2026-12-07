@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { calculateAgeOnDate } from '@/lib/format';
 import { calculatePlatformFeeCents, getStripe } from '@/lib/stripe';
 import { generateTicketCode } from '@/lib/qrcode';
 import { createAdminSupabase, isServerSupabaseConfigured } from '@/lib/supabase/server';
@@ -9,8 +10,11 @@ const checkoutSchema = z.object({
   eventSlug: z.string().min(1),
   tierId: z.string().min(1),
   quantity: z.number().int().min(1).max(10),
-  buyerName: z.string().min(1).max(140),
-  buyerEmail: z.string().email().max(180),
+  buyerFirstName: z.string().trim().min(2, 'Enter your legal first name.').max(70),
+  buyerLastName: z.string().trim().min(2, 'Enter your legal last name.').max(70),
+  buyerDob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date of birth.'),
+  buyerEmail: z.string().trim().email('Enter a valid email address.').max(180),
+  idConfirmed: z.literal(true),
 });
 
 export async function POST(request: Request) {
@@ -23,10 +27,25 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = checkoutSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid checkout details.' }, { status: 400 });
+      const firstIssue = parsed.error.issues[0]?.message;
+      return NextResponse.json(
+        { error: firstIssue || 'Please enter your legal name, date of birth, email, and confirm ID check.' },
+        { status: 400 }
+      );
     }
 
-    const { eventId, eventSlug, tierId, quantity, buyerName, buyerEmail } = parsed.data;
+    const {
+      eventId,
+      eventSlug,
+      tierId,
+      quantity,
+      buyerFirstName,
+      buyerLastName,
+      buyerDob,
+      buyerEmail,
+    } = parsed.data;
+
+    const buyerName = `${buyerFirstName} ${buyerLastName}`.replace(/\s+/g, ' ').trim();
     const stripe = getStripe();
     const admin = createAdminSupabase();
 
@@ -45,6 +64,21 @@ export async function POST(request: Request) {
 
     if (!event) {
       return NextResponse.json({ error: 'Event not found.' }, { status: 404 });
+    }
+
+    // Hard server-side minimum age verification against the event date
+    const minAge = typeof event.min_age === 'number' ? event.min_age : 0;
+    const ageOnEventDate = calculateAgeOnDate(buyerDob, event.event_date);
+    if (ageOnEventDate === null || ageOnEventDate < 0 || ageOnEventDate > 120) {
+      return NextResponse.json({ error: 'Please enter a valid date of birth.' }, { status: 400 });
+    }
+    if (minAge > 0 && ageOnEventDate < minAge) {
+      return NextResponse.json(
+        {
+          error: `Age restriction: This event is ${minAge}+ only. Attendees must be at least ${minAge} years old on the event date.`,
+        },
+        { status: 403 }
+      );
     }
 
     const { data: tier } = await admin
@@ -91,6 +125,7 @@ export async function POST(request: Request) {
           event_id: event.id,
           buyer_name: buyerName,
           buyer_email: buyerEmail,
+          buyer_dob: buyerDob,
           subtotal_cents: 0,
           platform_fee_cents: 0,
           total_cents: 0,
@@ -110,6 +145,7 @@ export async function POST(request: Request) {
             ticket_code: ticketCode,
             attendee_name: buyerName,
             attendee_email: buyerEmail,
+            attendee_dob: buyerDob,
             status: 'valid',
           }))
         );
@@ -140,7 +176,7 @@ export async function POST(request: Request) {
             unit_amount: tier.price_cents,
             product_data: {
               name: `${event.title} — ${tier.name}`,
-              description: `${event.venue_name}, ${event.city}`,
+              description: `${event.venue_name}, ${event.city}${minAge > 0 ? ` (${minAge}+ · Photo ID Required)` : ' (Photo ID Required)'}`,
             },
           },
         },
@@ -162,6 +198,7 @@ export async function POST(request: Request) {
         quantity: String(quantity),
         buyerName,
         buyerEmail,
+        buyerDob,
         platformFeeCents: String(feeCents),
         organizerId: organizer?.id || '',
         coveredZeroFeeTickets: String(coveredZeroFeeTickets),
@@ -174,6 +211,7 @@ export async function POST(request: Request) {
       event_id: event.id,
       buyer_name: buyerName,
       buyer_email: buyerEmail,
+      buyer_dob: buyerDob,
       stripe_checkout_session_id: session.id,
       subtotal_cents: subtotalCents,
       platform_fee_cents: hasConnectedExpress ? feeCents : 0,

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     // Confirm caller owns the event
     const { data: ev } = await supabase
       .from('events')
-      .select('id, organizer_id')
+      .select('id, organizer_id, event_date, min_age')
       .eq('id', parsed.data.eventId)
       .single();
 
@@ -53,11 +53,16 @@ export async function POST(request: Request) {
       );
     }
 
+    const tierInfo = ticket.ticket_tiers as { name?: string } | null;
+
     if (ticket.status === 'checked_in') {
       return NextResponse.json(
         {
           status: 'already_checked_in',
           error: `${ticket.attendee_name} was already checked in.`,
+          attendeeName: ticket.attendee_name,
+          attendeeDob: ticket.attendee_dob || null,
+          tierName: tierInfo?.name || 'Pass',
         },
         { status: 409 }
       );
@@ -84,12 +89,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: updateErr.message }, { status: 500 });
     }
 
-    const tierInfo = ticket.ticket_tiers as { name?: string } | null;
-
     return NextResponse.json({
       ok: true,
       attendeeName: ticket.attendee_name,
+      attendeeDob: ticket.attendee_dob || null,
       tierName: tierInfo?.name || 'Pass',
+      eventDate: ev.event_date,
+      eventMinAge: ev.min_age || 0,
       checkedInAt,
     });
   } catch {

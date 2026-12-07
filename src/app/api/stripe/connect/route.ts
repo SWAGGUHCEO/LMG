@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getStripe } from '@/lib/stripe';
+import { isOwnerAdminEmail } from '@/lib/format';
+import { getStripe, getStripeKeyMode } from '@/lib/stripe';
 import {
   createAdminSupabase,
   createServerSupabase,
@@ -43,10 +44,7 @@ export async function POST(request: Request) {
             (user.user_metadata?.full_name as string) ||
             (user.user_metadata?.name as string) ||
             '',
-          role:
-            user.email?.toLowerCase() === 'contact@lemonmusicgroup.com'
-              ? 'admin'
-              : 'organizer',
+          role: isOwnerAdminEmail(user.email) ? 'admin' : 'organizer',
         },
         { onConflict: 'id', ignoreDuplicates: true }
       );
@@ -58,11 +56,28 @@ export async function POST(request: Request) {
       .eq('id', user.id)
       .single();
 
-    let accountId = profile?.stripe_account_id as string | null;
+    let accountId = (profile?.stripe_account_id as string | null) || null;
 
-    if (accountId && profile?.stripe_onboarding_complete) {
-      const loginLink = await stripe.accounts.createLoginLink(accountId);
-      return NextResponse.json({ url: loginLink.url, accountId });
+    // Verify any stored connected account still exists in the active Stripe mode (live vs test)
+    if (accountId) {
+      try {
+        const existing = await stripe.accounts.retrieve(accountId);
+        if (existing.details_submitted && existing.charges_enabled) {
+          const loginLink = await stripe.accounts.createLoginLink(accountId);
+          return NextResponse.json({
+            url: loginLink.url,
+            accountId,
+            stripeMode: getStripeKeyMode(),
+          });
+        }
+      } catch {
+        // Stale sandbox/test account ID after switching to live Stripe keys — recreate cleanly
+        accountId = null;
+        await supabase
+          .from('profiles')
+          .update({ stripe_account_id: null, stripe_onboarding_complete: false })
+          .eq('id', user.id);
+      }
     }
 
     if (!accountId) {
@@ -73,7 +88,6 @@ export async function POST(request: Request) {
           card_payments: { requested: true },
           transfers: { requested: true },
         },
-        business_type: 'individual',
         metadata: {
           supabase_user_id: user.id,
           platform: 'lemon_music_group',
@@ -83,7 +97,7 @@ export async function POST(request: Request) {
 
       await supabase
         .from('profiles')
-        .update({ stripe_account_id: accountId })
+        .update({ stripe_account_id: accountId, stripe_onboarding_complete: false })
         .eq('id', user.id);
     }
 
@@ -94,7 +108,11 @@ export async function POST(request: Request) {
       type: 'account_onboarding',
     });
 
-    return NextResponse.json({ url: accountLink.url, accountId });
+    return NextResponse.json({
+      url: accountLink.url,
+      accountId,
+      stripeMode: getStripeKeyMode(),
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Stripe Connect onboarding failed.' },

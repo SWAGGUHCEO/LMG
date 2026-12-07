@@ -7,6 +7,13 @@ export function isStripeConfigured(): boolean {
   return Boolean(key && !key.includes('sk_test_...'));
 }
 
+export function getStripeKeyMode(): 'live' | 'test' | 'unconfigured' {
+  const key = process.env.STRIPE_SECRET_KEY?.trim() || '';
+  if (!key || key.includes('sk_test_...')) return 'unconfigured';
+  if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) return 'live';
+  return 'test';
+}
+
 export function getStripe(): Stripe | null {
   if (!isStripeConfigured()) return null;
   if (!stripeInstance) {

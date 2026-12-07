@@ -34,7 +34,7 @@ begin
     coalesce(new.email, ''),
     coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', ''),
     case
-      when lower(coalesce(new.email, '')) = 'contact@lemonmusicgroup.com' then 'admin'
+      when lower(coalesce(new.email, '')) in ('contact@lemonmusicgroup.com', 'kingsley.poku19@gmail.com') then 'admin'
       else 'organizer'
     end
   )
@@ -107,6 +107,7 @@ create table if not exists public.events (
   country text not null default 'Germany',
   cover_image_url text,
   currency text not null default 'EUR',
+  min_age integer not null default 0 check (min_age >= 0 and min_age <= 99),
   status text not null default 'published' check (status in ('draft', 'published', 'sold_out', 'archived')),
   featured boolean not null default false,
   created_at timestamptz not null default now(),
@@ -169,6 +170,7 @@ create table if not exists public.orders (
   event_id uuid not null references public.events (id) on delete cascade,
   buyer_name text not null,
   buyer_email text not null,
+  buyer_dob date,
   stripe_checkout_session_id text unique,
   stripe_payment_intent_id text,
   subtotal_cents integer not null default 0,
@@ -192,6 +194,7 @@ create table if not exists public.tickets (
   ticket_code text not null unique,
   attendee_name text not null,
   attendee_email text not null,
+  attendee_dob date,
   status text not null default 'valid' check (status in ('valid', 'checked_in', 'cancelled')),
   checked_in_at timestamptz,
   checked_in_by uuid references public.profiles (id) on delete set null,

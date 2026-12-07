@@ -47,6 +47,7 @@ export interface EventDrop {
   country: string;
   cover_image_url: string | null;
   currency: string;
+  min_age: number;
   status: 'draft' | 'published' | 'sold_out' | 'archived';
   featured: boolean;
   ticket_tiers: TicketTier[];
@@ -57,6 +58,7 @@ export interface OrderRecord {
   event_id: string;
   buyer_name: string;
   buyer_email: string;
+  buyer_dob?: string | null;
   stripe_checkout_session_id: string | null;
   subtotal_cents: number;
   platform_fee_cents: number;
@@ -74,12 +76,14 @@ export interface TicketRecord {
   ticket_code: string;
   attendee_name: string;
   attendee_email: string;
+  attendee_dob?: string | null;
   status: 'valid' | 'checked_in' | 'cancelled';
   checked_in_at: string | null;
   created_at: string;
   tier_name?: string;
   event_title?: string;
   event_date?: string;
+  event_min_age?: number;
   venue_name?: string;
   city?: string;
 }

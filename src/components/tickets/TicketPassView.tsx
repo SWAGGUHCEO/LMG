@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Download, CheckCircle2, Calendar, MapPin, ArrowLeft } from 'lucide-react';
+import { Download, CheckCircle2, Calendar, MapPin, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { formatAgePolicy, formatDobDisplay } from '@/lib/format';
 import type { TicketRecord } from '@/lib/types';
 
 interface PassItem {
@@ -59,9 +60,16 @@ export function TicketPassView({ passes, isDemo }: TicketPassViewProps) {
                   ? `Ticket ${idx + 1} of ${passes.length} Confirmed`
                   : 'Ticket Confirmed'}
               </span>
-              <span className="rounded-full bg-pinksoft px-3 py-0.5 font-mono text-[10px] font-bold uppercase text-ink">
-                {isCheckedIn ? 'Checked In' : 'Valid Entry'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {ticket.event_min_age && ticket.event_min_age > 0 ? (
+                  <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                    {formatAgePolicy(ticket.event_min_age)}
+                  </span>
+                ) : null}
+                <span className="rounded-full bg-pinksoft px-3 py-0.5 font-mono text-[10px] font-bold uppercase text-ink">
+                  {isCheckedIn ? 'Checked In' : 'Valid Entry'}
+                </span>
+              </div>
             </div>
 
             <div className="mt-6 space-y-6">
@@ -103,7 +111,19 @@ export function TicketPassView({ passes, isDemo }: TicketPassViewProps) {
                 <p className="mt-4 font-mono text-lg font-bold tracking-widest text-ink">
                   {ticket.ticket_code}
                 </p>
-                <p className="mt-1 text-xs text-muted">{ticket.attendee_name}</p>
+                <p className="mt-2 font-sans text-base font-bold text-ink">
+                  {ticket.attendee_name}
+                </p>
+                {ticket.attendee_dob && (
+                  <p className="font-mono text-xs text-muted">
+                    DOB: {formatDobDisplay(ticket.attendee_dob)}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5 rounded-xl border border-ink/15 bg-pinksoft/45 px-4 py-3 text-xs font-medium text-ink">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-pinkbg" />
+                <span>Bring valid government photo ID matching the legal name on this pass.</span>
               </div>
 
               <div className="flex flex-wrap gap-3">

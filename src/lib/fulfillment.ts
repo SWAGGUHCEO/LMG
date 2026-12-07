@@ -22,6 +22,7 @@ export async function fulfillCheckoutSession(
   const quantity = Math.max(1, Number.parseInt(meta.quantity || '1', 10));
   const buyerName = meta.buyerName || session.customer_details?.name || 'Guest';
   const buyerEmail = meta.buyerEmail || session.customer_details?.email || '';
+  const buyerDob = meta.buyerDob || null;
   const organizerId = meta.organizerId || '';
   const coveredZeroFee = Math.max(0, Number.parseInt(meta.coveredZeroFeeTickets || '0', 10));
 
@@ -84,6 +85,7 @@ export async function fulfillCheckoutSession(
         event_id: eventId,
         buyer_name: buyerName,
         buyer_email: buyerEmail,
+        buyer_dob: buyerDob,
         stripe_checkout_session_id: session.id,
         stripe_payment_intent_id:
           typeof session.payment_intent === 'string' ? session.payment_intent : null,
@@ -135,6 +137,7 @@ export async function fulfillCheckoutSession(
       ticket_code: ticketCode,
       attendee_name: buyerName,
       attendee_email: buyerEmail,
+      attendee_dob: buyerDob,
       status: 'valid',
     }))
   );

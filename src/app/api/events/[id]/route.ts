@@ -21,6 +21,7 @@ const patchEventSchema = z.object({
   city: z.string().min(1).max(100),
   country: z.string().min(1).max(100).default('Germany'),
   currency: z.enum(['EUR', 'USD', 'GBP']).default('EUR'),
+  min_age: z.number().int().min(0).max(99).default(0),
   cover_image_url: z.string().url().nullable().optional(),
   tiers: z.array(tierUpdateSchema).min(1).max(10).optional(),
 });
@@ -61,6 +62,7 @@ export async function PATCH(
         city: parsed.data.city,
         country: parsed.data.country,
         currency: parsed.data.currency,
+        min_age: parsed.data.min_age,
         cover_image_url: parsed.data.cover_image_url ?? null,
       })
       .eq('id', id)

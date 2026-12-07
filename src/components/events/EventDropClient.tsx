@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Calendar, MapPin, Minus, Plus, Lock } from 'lucide-react';
-import { formatMoney } from '@/lib/format';
+import { ArrowLeft, Calendar, MapPin, Minus, Plus, Lock, ShieldCheck } from 'lucide-react';
+import { calculateAgeOnDate, formatAgePolicy, formatMoney } from '@/lib/format';
 import type { EventDrop } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -23,14 +23,21 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
 
   const [selectedTierId, setSelectedTierId] = useState<string>(firstAvailable?.id || '');
   const [quantity, setQuantity] = useState<number>(1);
-  const [buyerName, setBuyerName] = useState<string>('');
+  const [buyerFirstName, setBuyerFirstName] = useState<string>('');
+  const [buyerLastName, setBuyerLastName] = useState<string>('');
+  const [buyerDob, setBuyerDob] = useState<string>('');
   const [buyerEmail, setBuyerEmail] = useState<string>('');
+  const [idConfirmed, setIdConfirmed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setMode('live');
   }, [setMode]);
+
+  const minAge = typeof event.min_age === 'number' ? event.min_age : 0;
+  const ageOnEventDate = buyerDob ? calculateAgeOnDate(buyerDob, event.event_date) : null;
+  const failsAgeCheck = minAge > 0 && ageOnEventDate !== null && ageOnEventDate < minAge;
 
   const selectedTier = availableTiers.find((t) => t.id === selectedTierId) || firstAvailable;
   const tierRemaining = selectedTier
@@ -60,8 +67,26 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
       setError('Selected tier is sold out.');
       return;
     }
-    if (!buyerName.trim() || !buyerEmail.trim()) {
-      setError('Enter your name and email to receive your ticket.');
+    if (buyerFirstName.trim().length < 2 || buyerLastName.trim().length < 2) {
+      setError('Enter your exact legal first and last name as shown on your government ID.');
+      return;
+    }
+    if (!buyerDob) {
+      setError('Enter your date of birth for door ID verification.');
+      return;
+    }
+    if (failsAgeCheck) {
+      setError(
+        `This event is ${minAge}+ only. Attendees must be at least ${minAge} years old on the event date.`
+      );
+      return;
+    }
+    if (!buyerEmail.trim()) {
+      setError('Enter your email to receive your QR ticket.');
+      return;
+    }
+    if (!idConfirmed) {
+      setError('Confirm that your legal name matches your valid government photo ID.');
       return;
     }
 
@@ -75,8 +100,11 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
           eventSlug: event.slug,
           tierId: selectedTier.id,
           quantity,
-          buyerName: buyerName.trim(),
+          buyerFirstName: buyerFirstName.trim(),
+          buyerLastName: buyerLastName.trim(),
+          buyerDob,
           buyerEmail: buyerEmail.trim(),
+          idConfirmed: true,
         }),
       });
 
@@ -97,9 +125,10 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
           );
           return;
         }
+        const legalName = `${buyerFirstName.trim()} ${buyerLastName.trim()}`;
         router.push(
           `/tickets/${encodeURIComponent(data.ticketCode)}?name=${encodeURIComponent(
-            buyerName.trim()
+            legalName
           )}&tier=${encodeURIComponent(selectedTier.name)}&event=${encodeURIComponent(event.slug)}`
         );
         return;
@@ -148,6 +177,12 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
               {event.city}, {event.country}
             </span>
             <span className="rounded-full bg-ink px-3 py-1 font-mono text-xs font-semibold text-white">
+              {formatAgePolicy(minAge)}
+            </span>
+            <span className="rounded-full border border-ink/20 bg-white px-3 py-1 font-mono text-xs font-semibold text-ink">
+              Photo ID Required
+            </span>
+            <span className="rounded-full bg-pinksoft px-3 py-1 font-mono text-xs font-semibold text-ink">
               {totalSold} attending
             </span>
           </div>
@@ -274,23 +309,86 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                 </div>
               </div>
 
+              {/* Government ID & Age Verification Notice */}
+              <div className="rounded-xl border border-ink/20 bg-pinksoft/60 p-3.5">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-pinkbg" />
+                  Government ID Check at Entry
+                  {minAge > 0 ? ` (${minAge}+ Only)` : ''}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                  Enter your exact legal name and date of birth as printed on your official photo ID
+                  (Passport / ID Card / Driver&apos;s License).
+                </p>
+              </div>
+
               <div className="space-y-3">
-                <input
-                  type="text"
-                  required
-                  value={buyerName}
-                  onChange={(e) => setBuyerName(e.target.value)}
-                  placeholder="Full name"
-                  className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
-                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    autoComplete="given-name"
+                    value={buyerFirstName}
+                    onChange={(e) => setBuyerFirstName(e.target.value)}
+                    placeholder="Legal first name"
+                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    autoComplete="family-name"
+                    value={buyerLastName}
+                    onChange={(e) => setBuyerLastName(e.target.value)}
+                    placeholder="Legal last name"
+                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-muted">
+                    Date of Birth (for ID{minAge > 0 ? ` & ${minAge}+` : ''} check)
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={buyerDob}
+                    onChange={(e) => setBuyerDob(e.target.value)}
+                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                </div>
+
+                {failsAgeCheck && (
+                  <p className="rounded-xl border border-ink bg-pinksoft px-3 py-2 text-xs font-semibold text-ink">
+                    This event is {minAge}+ only. You must be at least {minAge} on the event date to
+                    attend.
+                  </p>
+                )}
+
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={buyerEmail}
                   onChange={(e) => setBuyerEmail(e.target.value)}
                   placeholder="Email for QR ticket"
                   className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
                 />
+
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-ink/15 p-3 text-xs text-ink">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={idConfirmed}
+                    onChange={(e) => setIdConfirmed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-pinkbg"
+                  />
+                  <span>
+                    I confirm this is my exact government legal name matching my valid photo ID for
+                    door check{minAge > 0 ? `, and I meet the ${minAge}+ minimum age.` : '.'}
+                  </span>
+                </label>
               </div>
 
               <div className="flex items-center justify-between border-t border-ink/10 pt-3 font-sans text-base font-bold text-ink">
@@ -306,7 +404,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
 
               <button
                 type="submit"
-                disabled={loading || tierRemaining === 0}
+                disabled={loading || tierRemaining === 0 || failsAgeCheck}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-50"
               >
                 <Lock className="h-4 w-4" />

@@ -17,7 +17,12 @@ import {
   Mail,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { formatMoney, slugifyEventTitle } from '@/lib/format';
+import {
+  formatAgePolicy,
+  formatDobDisplay,
+  formatMoney,
+  slugifyEventTitle,
+} from '@/lib/format';
 import type { EventDrop, Profile, StudioInquiryRecord, TicketRecord } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -36,6 +41,7 @@ interface OrganizerDashboardClientProps {
   initialInquiries: StudioInquiryRecord[];
   isAdmin: boolean;
   isDemo: boolean;
+  stripeMode: 'live' | 'test' | 'unconfigured';
 }
 
 export function OrganizerDashboardClient({
@@ -45,6 +51,7 @@ export function OrganizerDashboardClient({
   initialInquiries,
   isAdmin,
   isDemo,
+  stripeMode,
 }: OrganizerDashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -73,6 +80,7 @@ export function OrganizerDashboardClient({
   const [city, setCity] = useState('Berlin');
   const [country, setCountry] = useState('Germany');
   const [currency, setCurrency] = useState<'EUR' | 'USD' | 'GBP'>('EUR');
+  const [minAge, setMinAge] = useState<number>(18);
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [tiers, setTiers] = useState<TierDraft[]>([
     {
@@ -206,6 +214,7 @@ export function OrganizerDashboardClient({
     setCity(ev.city);
     setCountry(ev.country);
     setCurrency((ev.currency as 'EUR' | 'USD' | 'GBP') || 'EUR');
+    setMinAge(typeof ev.min_age === 'number' ? ev.min_age : 0);
     setCoverImageUrl(ev.cover_image_url || '');
     setTiers(
       ev.ticket_tiers
@@ -230,6 +239,7 @@ export function OrganizerDashboardClient({
     setVenueName('');
     setCoverImageUrl('');
     setCurrency('EUR');
+    setMinAge(18);
     setTiers([
       { name: 'Early Bird', description: 'First release.', priceAmount: '25', quantityTotal: '60' },
       { name: 'General Admission', description: 'Standard entry.', priceAmount: '40', quantityTotal: '140' },
@@ -268,6 +278,7 @@ export function OrganizerDashboardClient({
       city: city.trim(),
       country: country.trim() || 'Germany',
       currency,
+      min_age: Math.max(0, Math.min(99, Number.isFinite(minAge) ? Math.floor(minAge) : 0)),
       cover_image_url: coverImageUrl.trim() || null,
       tiers: tiers.map((t, idx) => ({
         id: t.id,
@@ -296,6 +307,7 @@ export function OrganizerDashboardClient({
           country: payload.country,
           cover_image_url: payload.cover_image_url,
           currency: payload.currency,
+          min_age: payload.min_age,
           status: 'published',
           featured: false,
           ticket_tiers: payload.tiers.map((t, idx) => ({
@@ -401,21 +413,30 @@ export function OrganizerDashboardClient({
           )}
 
           {activeTab === 'events' && (
-            <button
-              type="button"
-              onClick={() => {
-                if (showForm) {
-                  setShowForm(false);
-                  resetEventForm();
-                } else {
-                  setShowForm(true);
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-5 py-2.5 text-xs font-semibold text-ink shadow-editorial hover:bg-pinksoft"
-            >
-              <Plus className="h-4 w-4" />
-              {showForm ? 'Close' : 'Create Event'}
-            </button>
+            <>
+              <Link
+                href="/dashboard/scanner"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-5 py-2.5 text-xs font-semibold text-white shadow-editorial hover:bg-white hover:text-ink"
+              >
+                <QrCode className="h-4 w-4" />
+                Door QR Scanner
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  if (showForm) {
+                    setShowForm(false);
+                    resetEventForm();
+                  } else {
+                    setShowForm(true);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-5 py-2.5 text-xs font-semibold text-ink shadow-editorial hover:bg-pinksoft"
+              >
+                <Plus className="h-4 w-4" />
+                {showForm ? 'Close' : 'Create Event'}
+              </button>
+            </>
           )}
 
           {!isDemo && (
@@ -489,42 +510,99 @@ export function OrganizerDashboardClient({
         </section>
       ) : (
         <>
-          {/* Stripe Connect Banner */}
+          {/* Stripe Status / Connect Banner */}
           <section className="lmg-card flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="flex items-start gap-3">
               <div className="rounded-xl bg-pinksoft p-2.5 text-pinkbg">
-                {profile.stripe_onboarding_complete ? (
-                  <CheckCircle2 className="h-5 w-5" />
+                {stripeMode === 'live' && (isAdmin || profile.stripe_onboarding_complete) ? (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                 ) : (
                   <CreditCard className="h-5 w-5" />
                 )}
               </div>
               <div>
-                <p className="font-sans text-sm font-bold text-ink">
-                  {profile.stripe_onboarding_complete
-                    ? 'Stripe Express Connected'
-                    : 'Stripe Payouts Ready (Connect Express Optional for External Organizers)'}
-                </p>
-                <p className="text-xs text-muted">
-                  Lemon Music Group Stripe payments are active. External organizers can connect
-                  Stripe Express to receive direct payouts (keep up to 98%).
-                </p>
+                {isAdmin ? (
+                  stripeMode === 'live' ? (
+                    <>
+                      <p className="font-sans text-sm font-bold text-ink">
+                        Live Stripe Active — Direct Payouts Enabled
+                      </p>
+                      <p className="text-xs text-muted">
+                        Your Lemon Music Group events deposit 100% directly into your live Stripe
+                        account (no extra onboarding needed). External organizers connect via Stripe
+                        Express.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-sans text-sm font-bold text-ink">
+                        Action Needed: Switch Vercel Stripe Key from Sandbox to Live
+                      </p>
+                      <p className="text-xs text-muted">
+                        Vercel is currently using a Stripe Sandbox (test) key. Replace{' '}
+                        <code className="font-mono font-semibold">STRIPE_SECRET_KEY</code> and{' '}
+                        <code className="font-mono font-semibold">
+                          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+                        </code>{' '}
+                        in Vercel Production with your live keys (<code className="font-mono">sk_live_...</code>{' '}
+                        / <code className="font-mono">pk_live_...</code>) from Stripe Dashboard.
+                      </p>
+                    </>
+                  )
+                ) : (
+                  <>
+                    <p className="font-sans text-sm font-bold text-ink">
+                      {profile.stripe_onboarding_complete
+                        ? 'Stripe Express Connected'
+                        : 'Connect Stripe Express for Direct Payouts'}
+                    </p>
+                    <p className="text-xs text-muted">
+                      Receive automatic payouts straight to your bank account (keep up to 98% of
+                      every ticket).
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={connectingStripe}
-              onClick={handleConnectStripe}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-ink"
-            >
-              {connectingStripe
-                ? 'Connecting...'
-                : profile.stripe_onboarding_complete
-                  ? 'Stripe Express Dashboard'
-                  : 'Connect Stripe Express'}
-              <ExternalLink className="h-3.5 w-3.5" />
-            </button>
+            {isAdmin ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="https://dashboard.stripe.com/apikeys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-pinksoft"
+                >
+                  Stripe Live Keys
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                {stripeMode !== 'live' && (
+                  <a
+                    href="https://vercel.com/swagguhceo/lmg/settings/environment-variables"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-4 py-2 text-xs font-semibold text-white hover:bg-ink"
+                  >
+                    Open Vercel Env Vars
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={connectingStripe}
+                onClick={handleConnectStripe}
+                className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-ink"
+              >
+                {connectingStripe
+                  ? 'Connecting...'
+                  : profile.stripe_onboarding_complete
+                    ? 'Stripe Express Dashboard'
+                    : 'Connect Stripe Express'}
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+            )}
           </section>
 
           {/* Metrics */}
@@ -573,7 +651,7 @@ export function OrganizerDashboardClient({
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-5">
+                <div className="grid gap-4 sm:grid-cols-6">
                   <input
                     type="date"
                     required
@@ -612,6 +690,36 @@ export function OrganizerDashboardClient({
                     <option value="EUR">EUR (€)</option>
                     <option value="USD">USD ($)</option>
                     <option value="GBP">GBP (£)</option>
+                  </select>
+                  <select
+                    value={[0, 14, 16, 18, 21, 25].includes(minAge) ? String(minAge) : 'custom'}
+                    onChange={(e) => {
+                      if (e.target.value === 'custom') {
+                        const val = window.prompt('Enter minimum age (0–99):', String(minAge || 18));
+                        if (val !== null) {
+                          const parsed = Number.parseInt(val, 10);
+                          if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 99) {
+                            setMinAge(parsed);
+                          }
+                        }
+                      } else {
+                        setMinAge(Number.parseInt(e.target.value, 10));
+                      }
+                    }}
+                    aria-label="Minimum age requirement"
+                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
+                  >
+                    <option value="0">All Ages</option>
+                    <option value="14">14+ (ID Check)</option>
+                    <option value="16">16+ (ID Check)</option>
+                    <option value="18">18+ (ID Check)</option>
+                    <option value="21">21+ (ID Check)</option>
+                    <option value="25">25+ (ID Check)</option>
+                    <option value="custom">
+                      {![0, 14, 16, 18, 21, 25].includes(minAge)
+                        ? `Custom (${minAge}+)`
+                        : 'Custom Age...'}
+                    </option>
                   </select>
                 </div>
 
@@ -786,9 +894,14 @@ export function OrganizerDashboardClient({
                 return (
                   <div key={ev.id} className="lmg-card flex flex-col justify-between p-6">
                     <div>
-                      <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
-                        {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                          {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
+                        </span>
+                        <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white">
+                          {formatAgePolicy(ev.min_age)}
+                        </span>
+                      </div>
                       <h3 className="mt-3 font-sans text-xl font-bold text-ink">{ev.title}</h3>
                       <p className="text-xs text-muted">{ev.venue_name}</p>
 
@@ -877,7 +990,10 @@ export function OrganizerDashboardClient({
                       <td className="px-4 py-3 font-mono font-bold text-ink">{t.ticket_code}</td>
                       <td className="px-4 py-3">
                         <span className="block font-semibold text-ink">{t.attendee_name}</span>
-                        <span className="text-[11px] text-muted">{t.attendee_email}</span>
+                        <span className="text-[11px] text-muted">
+                          {t.attendee_email}
+                          {t.attendee_dob ? ` · DOB ${formatDobDisplay(t.attendee_dob)}` : ''}
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-muted">
                         <span className="block font-medium text-ink">{t.event_title}</span>

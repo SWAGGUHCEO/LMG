@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
-import { formatMoney } from '@/lib/format';
+import { formatAgePolicy, formatMoney } from '@/lib/format';
 import type { EventDrop } from '@/lib/types';
 
 interface LiveTicketsModeViewProps {
@@ -97,6 +97,11 @@ export function LiveTicketsModeView({ events }: LiveTicketsModeViewProps) {
                     <span className="relative rounded-full border border-ink bg-white px-3 py-1 font-mono text-[11px] font-semibold text-ink">
                       {event.city}
                     </span>
+                    {event.min_age > 0 && (
+                      <span className="relative rounded-full border border-ink bg-ink px-3 py-1 font-mono text-[11px] font-semibold text-white">
+                        {formatAgePolicy(event.min_age)}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between p-6">
