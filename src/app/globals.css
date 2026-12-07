@@ -3,85 +3,79 @@
 @tailwind utilities;
 
 :root {
-  --bg-matte: #0A0A0A;
-  --bg-carbon: #141414;
-  --border-hairline: #262626;
-  --text-white: #FFFFFF;
-  --text-silver: #A1A1AA;
-  --accent-active: #DFFF00;
-  --accent-glow: rgba(223, 255, 0, 0.16);
+  --bg-chalk: #F5F4F0;
+  --bg-aluminum: #EAE8E1;
+  --bg-paper: #FFFFFF;
+  --border-groove: #DCD9D0;
+  --text-ink: #111110;
+  --text-stone: #6B6963;
+  --accent-active: #E8491C;
 }
 
 html[data-mode='live'] {
-  --accent-active: #00F0FF;
-  --accent-glow: rgba(0, 240, 255, 0.16);
+  --accent-active: #0047FF;
 }
 
 html {
-  background-color: var(--bg-matte);
-  color: var(--text-white);
+  background-color: var(--bg-chalk);
+  color: var(--text-ink);
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background-color: var(--bg-matte);
-  color: var(--text-white);
+  background-color: var(--bg-chalk);
+  color: var(--text-ink);
   overflow-x: hidden;
   min-height: 100vh;
 }
 
 ::selection {
-  background-color: var(--accent-active);
-  color: #0A0A0A;
+  background-color: #111110;
+  color: #F5F4F0;
 }
 
-/* Subtle tactile architectural grid background */
-.neo-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 48px 48px;
+/* Teenage Engineering Matte Paper Hardware Panel */
+.te-panel {
+  background-color: #FFFFFF;
+  border: 1px solid #DCD9D0;
+  box-shadow: 0 1px 2px rgba(17, 17, 16, 0.04), 0 10px 28px rgba(17, 17, 16, 0.03);
 }
 
-/* Teenage Engineering hardware panel surface */
-.hardware-panel {
-  background-color: #141414;
-  border: 1px solid #262626;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+.te-panel-hover {
+  transition: border-color 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
 }
 
-.hardware-panel-hover {
-  transition: border-color 200ms ease, transform 200ms ease, background-color 200ms ease;
+.te-panel-hover:hover {
+  border-color: #BDB9AE;
+  transform: translateY(-2px);
+  box-shadow: 0 2px 6px rgba(17, 17, 16, 0.06), 0 16px 36px rgba(17, 17, 16, 0.055);
 }
 
-.hardware-panel-hover:hover {
-  border-color: #3F3F46;
-  background-color: #171717;
+/* Brushed Anodized Aluminum Recessed Tray */
+.te-recessed {
+  background-color: #EAE8E1;
+  border: 1px solid #DCD9D0;
+  box-shadow: inset 0 1px 3px rgba(17, 17, 16, 0.07);
 }
 
-/* Perforated Neo-Arcade Ticket Divider */
-.ticket-perforation {
-  background-image: radial-gradient(circle at 0 50%, #0A0A0A 8px, transparent 8px),
-    radial-gradient(circle at 100% 50%, #0A0A0A 8px, transparent 8px);
-}
-
-/* Custom slim scrollbar */
+/* Minimal Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0A0A0A;
+  background: #F5F4F0;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #262626;
+  background: #CCC8BE;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3F3F46;
+  background: #A39F95;
 }

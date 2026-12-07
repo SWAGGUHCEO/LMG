@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { FolderOpen, FolderClosed, ArrowUpRight } from 'lucide-react';
+import { Plus, Minus, ArrowUpRight } from 'lucide-react';
 import { CASE_FILES } from '@/lib/demo-data';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -23,69 +23,49 @@ export function CaseFiles() {
     <section className="space-y-6" aria-labelledby="case-files-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-lemon">
-            01 // CLASSIFIED CASE FILES
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone">
+            CASE FILES · 01–03
           </p>
           <h2
             id="case-files-heading"
-            className="mt-2 font-sans text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+            className="mt-1.5 font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
           >
-            Open a Dossier. See How Gravity Is Built.
+            How cultural gravity is engineered.
           </h2>
         </div>
-        <span className="font-mono text-[11px] uppercase tracking-wider text-silver">
-          CLICK TO DECLASSIFY [3 FILES]
+        <span className="font-mono text-[11px] uppercase tracking-wider text-stone">
+          SELECT A FILE TO OPEN
         </span>
       </div>
 
-      <div className="space-y-3">
+      <div className="divide-y divide-groove overflow-hidden rounded-2xl border border-groove bg-paper shadow-panel">
         {CASE_FILES.map((file) => {
           const isOpen = openId === file.id;
           return (
-            <div
-              key={file.id}
-              className={`hardware-panel overflow-hidden rounded-lg transition-colors ${
-                isOpen ? 'border-lemon/60 bg-carbon-elevated' : 'hover:border-zinc-600'
-              }`}
-            >
+            <div key={file.id} className="transition-colors">
               <button
                 type="button"
                 onClick={() => handleToggle(file.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left sm:px-6 sm:py-5"
+                className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-chalk/70 sm:px-8 sm:py-6"
               >
-                <div className="flex items-start gap-3.5 sm:items-center">
-                  <span
-                    className={`mt-0.5 rounded border p-2 sm:mt-0 ${
-                      isOpen
-                        ? 'border-lemon/40 bg-lemon/10 text-lemon'
-                        : 'border-hairline bg-matte text-silver'
-                    }`}
-                  >
-                    {isOpen ? (
-                      <FolderOpen className="h-4 w-4" />
-                    ) : (
-                      <FolderClosed className="h-4 w-4" />
-                    )}
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-5">
+                  <span className="font-mono text-xs font-semibold tracking-wider text-signal">
+                    {file.code}
                   </span>
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-silver">
-                      {file.classification} · {file.readTime}
-                    </p>
-                    <h3 className="mt-1 font-sans text-base font-medium text-white sm:text-lg">
-                      <span className="font-mono text-lemon">{file.code}:</span> {file.title}
-                    </h3>
-                  </div>
+                  <h3 className="font-sans text-lg font-medium tracking-tight text-ink sm:text-xl">
+                    {file.title}
+                  </h3>
                 </div>
 
                 <span
-                  className={`shrink-0 rounded border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider ${
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
                     isOpen
-                      ? 'border-lemon bg-lemon text-matte'
-                      : 'border-hairline bg-matte text-silver'
+                      ? 'border-ink bg-ink text-paper'
+                      : 'border-groove bg-chalk text-ink'
                   }`}
                 >
-                  {isOpen ? '[CLOSE]' : '[OPEN]'}
+                  {isOpen ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                 </span>
               </button>
 
@@ -96,34 +76,35 @@ export function CaseFiles() {
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }}
-                    className="overflow-hidden border-t border-hairline"
+                    className="overflow-hidden border-t border-groove bg-chalk/60"
                   >
-                    <div className="grid gap-5 px-5 py-5 sm:grid-cols-3 sm:px-6 sm:py-6">
+                    <div className="grid gap-6 px-6 py-6 sm:grid-cols-3 sm:px-8">
                       <div className="space-y-1.5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-silver">
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-stone">
                           THE REALITY
                         </p>
-                        <p className="text-sm leading-relaxed text-zinc-200">{file.thesis}</p>
+                        <p className="text-sm leading-relaxed text-ink">{file.thesis}</p>
                       </div>
 
                       <div className="space-y-1.5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-lemon">
-                          PSYCHOLOGICAL MECHANISM
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-signal">
+                          PSYCHOLOGY
                         </p>
-                        <p className="text-sm leading-relaxed text-silver">{file.mechanism}</p>
+                        <p className="text-sm leading-relaxed text-stone">{file.mechanism}</p>
                       </div>
 
                       <div className="space-y-1.5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white">
-                          LEMON INTERVENTION
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-ink">
+                          OUR INTERVENTION
                         </p>
-                        <p className="text-sm leading-relaxed text-silver">{file.intervention}</p>
+                        <p className="text-sm leading-relaxed text-stone">{file.intervention}</p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-matte/70 px-5 py-3.5 sm:px-6">
-                      <p className="font-mono text-xs text-silver">
-                        OUTCOME: <span className="text-white">{file.outcome}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-groove px-6 py-4 sm:px-8">
+                      <p className="text-xs text-stone">
+                        <span className="font-mono font-semibold uppercase text-ink">Result: </span>
+                        {file.outcome}
                       </p>
                       <motion.button
                         type="button"
@@ -133,7 +114,7 @@ export function CaseFiles() {
                             message: `Interested in ${file.code}: ${file.title}`,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded bg-lemon px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-matte hover:shadow-lemon-glow"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-medium text-paper transition-colors hover:bg-signal"
                       >
                         <span>{file.ctaLabel}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />

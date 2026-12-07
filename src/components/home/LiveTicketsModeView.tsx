@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, Calendar, MapPin, Users, Zap, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Calendar, MapPin, Users } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
 import type { EventDrop } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
@@ -19,109 +19,104 @@ export function LiveTicketsModeView({ events, isDemo }: LiveTicketsModeViewProps
   return (
     <motion.div
       key="live-mode"
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
+      exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }}
-      className="space-y-20"
+      className="space-y-16 sm:space-y-20"
     >
-      {/* Hero / Organizer Pitch */}
-      <section className="relative overflow-hidden rounded-2xl border border-cyan/30 bg-carbon px-6 py-12 sm:px-10 sm:py-16 lg:px-14">
-        <div
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-cyan/10 blur-3xl"
-          aria-hidden="true"
-        />
-
-        <div className="relative max-w-3xl space-y-6">
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em]">
-            <span className="inline-flex items-center gap-2 rounded border border-cyan/40 bg-cyan/10 px-2.5 py-1 text-cyan">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan animate-pulse" />
-              CONNECT THE WORLD // EVENT TICKETING ENGINE
+      {/* Airy Organizer Launchpad Hero */}
+      <section className="te-panel rounded-3xl px-6 py-12 sm:px-12 sm:py-16 lg:px-16">
+        <div className="max-w-3xl space-y-6">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.16em] text-stone">
+            <span className="inline-flex items-center gap-2 text-ink">
+              <span className="h-2 w-2 rounded-full bg-cobalt animate-pulse" />
+              CONNECT THE WORLD · EVENT TICKETING
             </span>
             {isDemo && (
-              <span className="rounded border border-hairline bg-matte px-2 py-0.5 text-zinc-400">
+              <span className="rounded-full bg-aluminum px-2.5 py-0.5 text-[10px] text-stone">
                 CURATED PREVIEW DROPS
               </span>
             )}
           </div>
 
-          <h1 className="font-sans text-4xl font-semibold leading-[1.04] tracking-tight text-white sm:text-5xl lg:text-6xl">
-            Host Your Event.{' '}
-            <span className="text-cyan">Only $1/Ticket.</span>{' '}
-            <span className="text-lemon">Keep Up to 98%.</span>
+          <h1 className="font-sans text-4xl font-semibold leading-[1.04] tracking-[-0.03em] text-ink sm:text-6xl">
+            Host your event.{' '}
+            <span className="text-cobalt">Only $1/ticket.</span> Keep up to 98%.
           </h1>
 
-          <p className="max-w-2xl text-base leading-relaxed text-silver sm:text-lg">
-            Stop giving corporate ticketing giants 15–25% of your crowd. Launch streetwear-grade
-            event drops with instant Stripe Connect payouts, scannable QR door check-in, and built-in
-            scarcity psychology.
+          <p className="max-w-xl text-base leading-relaxed text-stone sm:text-lg">
+            Stop surrendering 15–25% to legacy ticketing platforms. Launch museum-grade event drops
+            with direct Stripe Connect payouts, instant QR passes, and mobile door check-in.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               href="/dashboard"
               onClick={() => playSound('click')}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-matte shadow-cyan-glow transition-transform active:scale-95 hover:brightness-110"
+              className="inline-flex items-center gap-2 rounded-full bg-cobalt px-6 py-3.5 text-sm font-medium text-paper shadow-cobalt-key transition-transform active:scale-95 hover:brightness-110"
             >
-              <Zap className="h-4 w-4" />
-              <span>Launch Your Event Free</span>
+              <span>Launch Event Free</span>
               <ArrowUpRight className="h-4 w-4" />
             </Link>
 
             <a
               href="#live-drops-grid"
               onClick={() => playSound('click')}
-              className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-matte px-5 py-3.5 font-mono text-xs uppercase tracking-wider text-white hover:border-cyan/60 hover:text-cyan"
+              className="inline-flex items-center gap-2 rounded-full border border-groove bg-chalk px-5 py-3.5 text-sm font-medium text-ink transition-colors hover:border-ink"
             >
-              <span>Explore Live Drops ({events.length})</span>
+              <span>Browse Live Drops ({events.length})</span>
             </a>
           </div>
 
-          <div className="grid gap-4 border-t border-hairline pt-6 sm:grid-cols-3">
+          <div className="grid gap-6 border-t border-groove pt-8 sm:grid-cols-3">
             <div>
-              <p className="font-mono text-xs font-semibold text-white">DIRECT STRIPE PAYOUTS</p>
-              <p className="mt-1 text-xs text-silver">
-                Ticket sales settle straight into your Stripe Express account.
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
+                01 Direct Stripe Payouts
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-stone">
+                Revenue routes straight to your Stripe Express account automatically.
               </p>
             </div>
             <div>
-              <p className="font-mono text-xs font-semibold text-white">QR DOOR CHECK-IN</p>
-              <p className="mt-1 text-xs text-silver">
-                Unique cryptographic passes + mobile door scanner included free.
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
+                02 QR Door Check-In
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-stone">
+                Unique scannable passes + mobile organizer scanner built in.
               </p>
             </div>
-            <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan" />
-              <div>
-                <p className="font-mono text-xs font-semibold text-white">0€ MONTHLY FEES</p>
-                <p className="mt-1 text-xs text-silver">
-                  Zero upfront cost. Pay only $1/ticket (or 2%) when you sell.
-                </p>
-              </div>
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
+                03 0€ Upfront
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-stone">
+                No monthly fees. Pay only $1/ticket (or 2%) when you sell.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Active Event Drops Grid */}
+      {/* Live Event Drops Grid */}
       <section id="live-drops-grid" className="space-y-6" aria-labelledby="drops-heading">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-cyan">
-              01 // ACTIVE EVENT DROPS
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone">
+              ACTIVE DROPS
             </p>
             <h2
               id="drops-heading"
-              className="mt-2 font-sans text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+              className="mt-1.5 font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
             >
-              Limited-Capacity Releases Around the Globe.
+              Limited-capacity releases worldwide.
             </h2>
           </div>
           <Link
             href="/dashboard"
-            className="font-mono text-xs uppercase tracking-wider text-cyan hover:underline"
+            className="font-mono text-xs font-medium uppercase tracking-wider text-cobalt hover:underline"
           >
-            + Create New Drop
+            + Create Drop
           </Link>
         </div>
 
@@ -147,78 +142,77 @@ export function LiveTicketsModeView({ events, isDemo }: LiveTicketsModeViewProps
                 key={event.id}
                 href={`/events/${event.slug}`}
                 onClick={() => playSound('click')}
-                className="hardware-panel hardware-panel-hover group flex flex-col justify-between overflow-hidden rounded-xl"
+                className="te-panel te-panel-hover group flex flex-col justify-between overflow-hidden rounded-2xl"
               >
-                {/* Visual Cover / Neo-Arcade Banner */}
-                <div className="relative h-44 overflow-hidden border-b border-hairline bg-gradient-to-br from-[#191919] via-[#0F0F0F] to-[#090909] p-5">
+                {/* Clean Architectural Cover Header */}
+                <div className="relative h-44 overflow-hidden border-b border-groove bg-aluminum p-5">
                   {event.cover_image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={event.cover_image_url}
                       alt={event.title}
-                      className="absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-500 group-hover:scale-105"
+                      className="absolute inset-0 h-full w-full object-cover opacity-30 transition-transform duration-500 group-hover:scale-105"
                     />
                   )}
                   <div className="relative flex h-full flex-col justify-between">
                     <div className="flex items-center justify-between">
-                      <span className="rounded border border-cyan/40 bg-matte/85 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-cyan">
+                      <span className="rounded-full bg-paper/95 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink shadow-sm">
                         {event.city}
                       </span>
-                      <span className="rounded border border-hairline bg-matte/85 px-2 py-0.5 font-mono text-[10px] text-lemon">
+                      <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] font-semibold text-paper">
                         FROM {formatMoney(lowestPrice, event.currency)}
                       </span>
                     </div>
 
                     <div>
-                      <h3 className="font-sans text-xl font-bold tracking-tight text-white group-hover:text-cyan transition-colors">
+                      <h3 className="font-sans text-xl font-semibold tracking-tight text-ink transition-colors group-hover:text-cobalt">
                         {event.title}
                       </h3>
                       {event.subtitle && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-silver">{event.subtitle}</p>
+                        <p className="mt-0.5 line-clamp-1 text-xs text-stone">{event.subtitle}</p>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Details + Capacity Bar */}
+                {/* Metadata & Scarcity Bar */}
                 <div className="flex flex-1 flex-col justify-between space-y-4 p-5">
-                  <div className="space-y-2 font-mono text-xs text-silver">
+                  <div className="space-y-2 font-mono text-xs text-stone">
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-3.5 w-3.5 text-cyan" />
+                      <Calendar className="h-3.5 w-3.5 text-cobalt" />
                       <span>
                         {dateStr} {event.doors_time ? `· ${event.doors_time}` : ''}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-lemon" />
+                      <MapPin className="h-3.5 w-3.5 text-signal" />
                       <span className="truncate">
                         {event.venue_name}, {event.city}
                       </span>
                     </div>
                   </div>
 
-                  {/* Live Scarcity Bar */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="inline-flex items-center gap-1 text-white">
-                        <Users className="h-3 w-3 text-cyan" />
+                      <span className="inline-flex items-center gap-1 font-medium text-ink">
+                        <Users className="h-3 w-3 text-cobalt" />
                         {totalSold} confirmed
                       </span>
-                      <span className="text-lemon">
+                      <span className="font-semibold text-signal">
                         {remaining === 0 ? 'SOLD OUT' : `${remaining} left`}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-matte">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-aluminum">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-cyan to-lemon transition-all"
+                        className="h-full rounded-full bg-cobalt transition-all"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-hairline pt-3 font-mono text-xs font-semibold uppercase tracking-wider text-white group-hover:text-cyan">
+                  <div className="flex items-center justify-between border-t border-groove pt-3 text-xs font-medium text-ink group-hover:text-cobalt">
                     <span>Enter Drop</span>
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </div>
                 </div>
               </Link>
@@ -227,7 +221,7 @@ export function LiveTicketsModeView({ events, isDemo }: LiveTicketsModeViewProps
         </div>
       </section>
 
-      {/* IKEA Effect: Instant Ticket Previewer */}
+      {/* Instant Ticket Previewer */}
       <TicketPreviewer />
     </motion.div>
   );

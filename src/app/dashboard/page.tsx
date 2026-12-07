@@ -20,7 +20,7 @@ export default async function DashboardPage() {
     };
 
     return (
-      <Suspense fallback={<div className="p-10 font-mono text-xs text-silver">LOADING CONTROL ROOM...</div>}>
+      <Suspense fallback={<div className="p-10 font-mono text-xs text-stone">LOADING ORGANIZER HUB...</div>}>
         <OrganizerDashboardClient
           profile={demoProfile}
           initialEvents={DEMO_EVENTS}
@@ -98,7 +98,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <Suspense fallback={<div className="p-10 font-mono text-xs text-silver">LOADING CONTROL ROOM...</div>}>
+    <Suspense fallback={<div className="p-10 font-mono text-xs text-stone">LOADING ORGANIZER HUB...</div>}>
       <OrganizerDashboardClient
         profile={profile}
         initialEvents={events}

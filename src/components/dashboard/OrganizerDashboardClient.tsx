@@ -59,7 +59,6 @@ export function OrganizerDashboardClient({
   const [uploadingCover, setUploadingCover] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Event Form State (supports prefill from Homepage Ticket Previewer!)
   const [title, setTitle] = useState(searchParams.get('title') || '');
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
@@ -78,7 +77,7 @@ export function OrganizerDashboardClient({
     },
     {
       name: 'General Admission',
-      description: 'Standard Neo-Arcade QR pass.',
+      description: 'Standard QR pass.',
       priceDollars: String(Math.max(15, Number(searchParams.get('price') || 29) + 15)),
       quantityTotal: '140',
     },
@@ -88,7 +87,6 @@ export function OrganizerDashboardClient({
     setMode('live', true);
   }, [setMode]);
 
-  // Sync Stripe Connect status when returning from Stripe Express onboarding
   useEffect(() => {
     if (searchParams.get('stripe') === 'connected' && !isDemo) {
       fetch('/api/stripe/connect/status')
@@ -107,7 +105,6 @@ export function OrganizerDashboardClient({
     }
   }, [searchParams, isDemo]);
 
-  // Aggregated Live Sales Metrics
   const totalTicketsSold = events.reduce(
     (sum, ev) => sum + ev.ticket_tiers.reduce((tSum, t) => tSum + t.quantity_sold, 0),
     0
@@ -155,7 +152,6 @@ export function OrganizerDashboardClient({
   const handleCoverUpload = async (file: File) => {
     const supabase = createClient();
     if (!supabase || isDemo) {
-      // Local browser object preview in demo mode
       setCoverImageUrl(URL.createObjectURL(file));
       setStatusMessage('Cover image preview loaded locally (connect Supabase Storage to persist).');
       return;
@@ -355,23 +351,22 @@ export function OrganizerDashboardClient({
   };
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-4 pt-8 sm:px-6 lg:px-8">
-      {/* Header Row */}
+    <main className="mx-auto max-w-6xl space-y-8 px-4 pt-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em]">
-            <span className="text-cyan">ORGANIZER CONTROL ROOM</span>
+            <span className="font-semibold text-cobalt">ORGANIZER HUB</span>
             {isDemo && (
-              <span className="rounded border border-lemon/40 bg-lemon/10 px-2 py-0.5 text-[10px] text-lemon">
+              <span className="rounded-full bg-aluminum px-2.5 py-0.5 text-[10px] text-stone">
                 DEMO PREVIEW MODE
               </span>
             )}
           </div>
-          <h1 className="mt-1.5 font-sans text-3xl font-semibold tracking-tight text-white">
+          <h1 className="mt-1.5 font-sans text-3xl font-semibold tracking-tight text-ink">
             Event Drops &amp; Payouts
           </h1>
-          <p className="mt-1 font-mono text-xs text-silver">
-            Signed in as <span className="text-white">{profile.email}</span>
+          <p className="mt-1 font-mono text-xs text-stone">
+            Signed in as <span className="font-medium text-ink">{profile.email}</span>
           </p>
         </div>
 
@@ -388,7 +383,7 @@ export function OrganizerDashboardClient({
                 setShowForm(true);
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-cyan px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-matte shadow-cyan-glow hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-full bg-cobalt px-4 py-2.5 text-xs font-medium text-paper shadow-cobalt-key hover:brightness-110"
           >
             <Plus className="h-4 w-4" />
             <span>{showForm ? 'Close Builder' : 'New Event Drop'}</span>
@@ -398,7 +393,7 @@ export function OrganizerDashboardClient({
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-carbon px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-silver hover:border-zinc-500 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-full border border-groove bg-paper px-3.5 py-2.5 text-xs font-medium text-stone hover:border-ink hover:text-ink"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sign Out</span>
@@ -408,19 +403,19 @@ export function OrganizerDashboardClient({
       </div>
 
       {statusMessage && (
-        <div className="rounded-lg border border-cyan/40 bg-cyan/10 px-4 py-3 font-mono text-xs text-cyan">
+        <div className="rounded-2xl border border-cobalt/30 bg-cobalt/5 px-4 py-3 font-mono text-xs text-cobalt">
           {statusMessage}
         </div>
       )}
 
-      {/* Stripe Connect Express Onboarding Banner */}
-      <section className="hardware-panel flex flex-wrap items-center justify-between gap-4 rounded-xl border-lemon/30 p-5">
+      {/* Stripe Connect Express Card */}
+      <section className="te-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
         <div className="flex items-start gap-3.5">
           <div
-            className={`rounded-lg border p-2.5 ${
+            className={`rounded-xl border p-2.5 ${
               profile.stripe_onboarding_complete
-                ? 'border-lemon/40 bg-lemon/10 text-lemon'
-                : 'border-hairline bg-matte text-silver'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-groove bg-chalk text-stone'
             }`}
           >
             {profile.stripe_onboarding_complete ? (
@@ -430,14 +425,14 @@ export function OrganizerDashboardClient({
             )}
           </div>
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-white">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink">
               {profile.stripe_onboarding_complete
                 ? 'STRIPE EXPRESS PAYOUTS ACTIVE'
                 : 'CONNECT STRIPE EXPRESS PAYOUTS'}
             </p>
-            <p className="mt-1 text-xs text-silver">
+            <p className="mt-1 text-xs text-stone">
               {profile.stripe_onboarding_complete
-                ? `Connected account ${profile.stripe_account_id}. Ticket revenue routes directly to your bank while Lemon takes only $1/ticket.`
+                ? `Connected account ${profile.stripe_account_id}. Ticket sales settle directly to your bank while Lemon collects only $1/ticket.`
                 : 'Complete 1-click Stripe Express onboarding so ticket revenue lands straight in your bank account (keep up to 98%).'}
             </p>
           </div>
@@ -448,15 +443,15 @@ export function OrganizerDashboardClient({
           disabled={connectingStripe}
           whileTap={{ scale: 0.96 }}
           onClick={handleConnectStripe}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition-all ${
             profile.stripe_onboarding_complete
-              ? 'border border-hairline bg-matte text-white hover:border-lemon'
-              : 'bg-lemon text-matte shadow-lemon-glow hover:brightness-105'
+              ? 'border border-groove bg-chalk text-ink hover:border-ink'
+              : 'bg-ink text-paper hover:bg-signal'
           }`}
         >
           <span>
             {connectingStripe
-              ? 'CONNECTING...'
+              ? 'Connecting...'
               : profile.stripe_onboarding_complete
                 ? 'Manage Stripe Express'
                 : 'Connect Stripe Express'}
@@ -465,66 +460,66 @@ export function OrganizerDashboardClient({
         </motion.button>
       </section>
 
-      {/* Live Sales KPI Tracker */}
+      {/* Sales KPI Strip */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="hardware-panel rounded-xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-silver">
+        <div className="te-panel rounded-2xl p-5">
+          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
             TICKETS SOLD
-            <Ticket className="h-4 w-4 text-cyan" />
+            <Ticket className="h-4 w-4 text-cobalt" />
           </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-white">{totalTicketsSold}</p>
-          <p className="mt-1 font-mono text-[11px] text-zinc-500">Across {events.length} drops</p>
+          <p className="mt-3 font-mono text-3xl font-bold text-ink">{totalTicketsSold}</p>
+          <p className="mt-1 font-mono text-[11px] text-stone">Across {events.length} drops</p>
         </div>
 
-        <div className="hardware-panel rounded-xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-silver">
+        <div className="te-panel rounded-2xl p-5">
+          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
             GROSS SALES
-            <DollarSign className="h-4 w-4 text-lemon" />
+            <DollarSign className="h-4 w-4 text-signal" />
           </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-white">
+          <p className="mt-3 font-mono text-3xl font-bold text-ink">
             {formatMoney(grossRevenueCents)}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-zinc-500">Live Stripe volume</p>
+          <p className="mt-1 font-mono text-[11px] text-stone">Stripe volume</p>
         </div>
 
-        <div className="hardware-panel rounded-xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-silver">
-            NET ORGANIZER PAYOUT
-            <CheckCircle2 className="h-4 w-4 text-cyan" />
+        <div className="te-panel rounded-2xl p-5">
+          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
+            NET PAYOUT
+            <CheckCircle2 className="h-4 w-4 text-cobalt" />
           </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-cyan">
+          <p className="mt-3 font-mono text-3xl font-bold text-cobalt">
             {formatMoney(netPayoutCents)}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-zinc-500">After $1/ticket Lemon fee</p>
+          <p className="mt-1 font-mono text-[11px] text-stone">After $1/ticket Lemon fee</p>
         </div>
 
-        <div className="hardware-panel rounded-xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-silver">
+        <div className="te-panel rounded-2xl p-5">
+          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
             RECENT PASSES
-            <Users className="h-4 w-4 text-lemon" />
+            <Users className="h-4 w-4 text-signal" />
           </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-lemon">{tickets.length}</p>
-          <p className="mt-1 font-mono text-[11px] text-zinc-500">
+          <p className="mt-3 font-mono text-3xl font-bold text-ink">{tickets.length}</p>
+          <p className="mt-1 font-mono text-[11px] text-stone">
             {tickets.filter((t) => t.status === 'checked_in').length} checked in
           </p>
         </div>
       </section>
 
-      {/* Create / Edit Event Form */}
+      {/* Event Builder Form */}
       {showForm && (
-        <section className="hardware-panel rounded-2xl border-cyan/40 p-6 sm:p-8">
-          <h2 className="font-sans text-xl font-semibold text-white">
+        <section className="te-panel rounded-3xl p-6 sm:p-8">
+          <h2 className="font-sans text-xl font-semibold text-ink">
             {editingEventId ? 'Edit Event Drop' : 'Launch New Event Drop'}
           </h2>
-          <p className="mt-1 text-xs text-silver">
-            Configure your drop details, upload a cover image to Supabase Storage, and define ticket
+          <p className="mt-1 text-xs text-stone">
+            Configure your drop details, upload a cover image to Supabase Storage, and set ticket
             tiers.
           </p>
 
           <form onSubmit={handleSaveEvent} className="mt-6 space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Event Title
                 </label>
                 <input
@@ -532,12 +527,12 @@ export function OrganizerDashboardClient({
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="FREQUENCY 02 // BERLIN"
-                  className="w-full rounded border border-hairline bg-matte px-3.5 py-2.5 text-sm text-white focus:border-cyan focus:outline-none"
+                  placeholder="FREQUENCY 02 · BERLIN"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Subtitle / Lineup Tagline
                 </label>
                 <input
@@ -545,14 +540,14 @@ export function OrganizerDashboardClient({
                   value={subtitle}
                   onChange={(e) => setSubtitle(e.target.value)}
                   placeholder="Warehouse Showcase & Unreleased Live Sets"
-                  className="w-full rounded border border-hairline bg-matte px-3.5 py-2.5 text-sm text-white focus:border-cyan focus:outline-none"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-4">
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Event Date
                 </label>
                 <input
@@ -560,11 +555,11 @@ export function OrganizerDashboardClient({
                   required
                   value={eventDate}
                   onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full rounded border border-hairline bg-matte px-3 py-2.5 font-mono text-xs text-white focus:border-cyan focus:outline-none"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 font-mono text-xs text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Doors Time
                 </label>
                 <input
@@ -572,11 +567,11 @@ export function OrganizerDashboardClient({
                   value={doorsTime}
                   onChange={(e) => setDoorsTime(e.target.value)}
                   placeholder="22:00 CET"
-                  className="w-full rounded border border-hairline bg-matte px-3 py-2.5 font-mono text-xs text-white focus:border-cyan focus:outline-none"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 font-mono text-xs text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   City
                 </label>
                 <input
@@ -584,11 +579,11 @@ export function OrganizerDashboardClient({
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded border border-hairline bg-matte px-3 py-2.5 text-sm text-white focus:border-cyan focus:outline-none"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Country
                 </label>
                 <input
@@ -596,14 +591,14 @@ export function OrganizerDashboardClient({
                   required
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full rounded border border-hairline bg-matte px-3 py-2.5 text-sm text-white focus:border-cyan focus:outline-none"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Venue Name
                 </label>
                 <input
@@ -612,11 +607,11 @@ export function OrganizerDashboardClient({
                   value={venueName}
                   onChange={(e) => setVenueName(e.target.value)}
                   placeholder="Kraftwerk Sub-Hall"
-                  className="w-full rounded border border-hairline bg-matte px-3.5 py-2.5 text-sm text-white focus:border-cyan focus:outline-none"
+                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                   Cover Image (Supabase Storage)
                 </label>
                 <div className="flex gap-2">
@@ -624,10 +619,10 @@ export function OrganizerDashboardClient({
                     type="text"
                     value={coverImageUrl}
                     onChange={(e) => setCoverImageUrl(e.target.value)}
-                    placeholder="https://... or upload ->"
-                    className="w-full rounded border border-hairline bg-matte px-3 py-2.5 font-mono text-xs text-white focus:border-cyan focus:outline-none"
+                    placeholder="https://... or upload"
+                    className="w-full rounded-xl border border-groove bg-chalk px-3 py-2.5 font-mono text-xs text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-hairline bg-matte px-3 py-2 font-mono text-xs text-silver hover:border-cyan hover:text-cyan">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-groove bg-chalk px-3 py-2 font-mono text-xs text-ink hover:border-cobalt hover:text-cobalt">
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploadingCover ? '...' : 'Upload'}</span>
                     <input
@@ -645,7 +640,7 @@ export function OrganizerDashboardClient({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+              <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                 Event Briefing / Description
               </label>
               <textarea
@@ -653,14 +648,13 @@ export function OrganizerDashboardClient({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Sound system specs, dress vibe, secret location unlock timing..."
-                className="w-full rounded border border-hairline bg-matte px-3.5 py-2.5 text-sm text-white focus:border-cyan focus:outline-none"
+                className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
               />
             </div>
 
-            {/* Dynamic Ticket Tiers Builder */}
-            <div className="space-y-3 border-t border-hairline pt-5">
+            <div className="space-y-3 border-t border-groove pt-5">
               <div className="flex items-center justify-between">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-lemon">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink">
                   TICKET TIERS
                 </p>
                 <button
@@ -676,7 +670,7 @@ export function OrganizerDashboardClient({
                       },
                     ])
                   }
-                  className="font-mono text-xs uppercase text-cyan hover:underline"
+                  className="font-mono text-xs font-medium uppercase text-cobalt hover:underline"
                 >
                   + Add Tier
                 </button>
@@ -685,10 +679,10 @@ export function OrganizerDashboardClient({
               {tiers.map((tier, idx) => (
                 <div
                   key={idx}
-                  className="grid items-end gap-3 rounded-lg border border-hairline bg-matte p-3.5 sm:grid-cols-12"
+                  className="grid items-end gap-3 rounded-2xl border border-groove bg-chalk p-4 sm:grid-cols-12"
                 >
                   <div className="sm:col-span-4">
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-zinc-500">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-stone">
                       Tier Name
                     </label>
                     <input
@@ -700,11 +694,11 @@ export function OrganizerDashboardClient({
                           prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
                         )
                       }
-                      className="w-full rounded border border-hairline bg-carbon px-2.5 py-2 text-xs text-white focus:border-cyan focus:outline-none"
+                      className="w-full rounded-lg border border-groove bg-paper px-2.5 py-2 text-xs text-ink focus:border-cobalt focus:outline-none"
                     />
                   </div>
                   <div className="sm:col-span-3">
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-zinc-500">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-stone">
                       Price (USD)
                     </label>
                     <input
@@ -720,11 +714,11 @@ export function OrganizerDashboardClient({
                           )
                         )
                       }
-                      className="w-full rounded border border-hairline bg-carbon px-2.5 py-2 font-mono text-xs text-white focus:border-cyan focus:outline-none"
+                      className="w-full rounded-lg border border-groove bg-paper px-2.5 py-2 font-mono text-xs text-ink focus:border-cobalt focus:outline-none"
                     />
                   </div>
                   <div className="sm:col-span-3">
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-zinc-500">
+                    <label className="mb-1 block font-mono text-[10px] uppercase text-stone">
                       Quantity
                     </label>
                     <input
@@ -739,7 +733,7 @@ export function OrganizerDashboardClient({
                           )
                         )
                       }
-                      className="w-full rounded border border-hairline bg-carbon px-2.5 py-2 font-mono text-xs text-white focus:border-cyan focus:outline-none"
+                      className="w-full rounded-lg border border-groove bg-paper px-2.5 py-2 font-mono text-xs text-ink focus:border-cobalt focus:outline-none"
                     />
                   </div>
                   <div className="flex justify-end sm:col-span-2">
@@ -747,7 +741,7 @@ export function OrganizerDashboardClient({
                       <button
                         type="button"
                         onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="rounded border border-hairline p-2 text-zinc-500 hover:border-red-500/50 hover:text-red-400"
+                        className="rounded-lg border border-groove bg-paper p-2 text-stone hover:border-red-300 hover:text-red-600"
                         aria-label="Remove tier"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -763,10 +757,10 @@ export function OrganizerDashboardClient({
                 type="submit"
                 disabled={savingEvent}
                 whileTap={{ scale: 0.97 }}
-                className="rounded-lg bg-cyan px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-matte shadow-cyan-glow hover:brightness-110 disabled:opacity-60"
+                className="rounded-full bg-cobalt px-6 py-3 text-xs font-medium text-paper shadow-cobalt-key hover:brightness-110 disabled:opacity-60"
               >
                 {savingEvent
-                  ? 'PUBLISHING...'
+                  ? 'Publishing...'
                   : editingEventId
                     ? 'Save Drop Changes'
                     : 'Publish Live Drop'}
@@ -777,7 +771,7 @@ export function OrganizerDashboardClient({
                   setShowForm(false);
                   resetEventForm();
                 }}
-                className="rounded-lg border border-hairline px-4 py-3 font-mono text-xs uppercase tracking-wider text-silver hover:text-white"
+                className="rounded-full border border-groove px-4 py-3 text-xs font-medium text-stone hover:text-ink"
               >
                 Cancel
               </button>
@@ -786,17 +780,17 @@ export function OrganizerDashboardClient({
         </section>
       )}
 
-      {/* Your Event Drops Table / Cards */}
+      {/* Your Event Drops */}
       <section className="space-y-4">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-silver">
+        <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-stone">
           YOUR EVENT DROPS ({events.length})
         </h2>
 
         {events.length === 0 ? (
-          <div className="hardware-panel rounded-xl p-10 text-center">
-            <p className="font-mono text-sm text-white">No event drops published yet.</p>
-            <p className="mt-1 text-xs text-silver">
-              Click &ldquo;New Event Drop&rdquo; above to launch your first Neo-Arcade ticket drop.
+          <div className="te-panel rounded-2xl p-10 text-center">
+            <p className="font-sans text-base font-medium text-ink">No event drops published yet.</p>
+            <p className="mt-1 text-xs text-stone">
+              Click &ldquo;New Event Drop&rdquo; above to launch your first ticket drop.
             </p>
           </div>
         ) : (
@@ -807,42 +801,44 @@ export function OrganizerDashboardClient({
               const rev = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold * t.price_cents, 0);
 
               return (
-                <div key={ev.id} className="hardware-panel flex flex-col justify-between rounded-xl p-5">
+                <div key={ev.id} className="te-panel flex flex-col justify-between rounded-2xl p-5">
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <span className="font-mono text-[10px] uppercase tracking-widest text-cyan">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-cobalt">
                           {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
                         </span>
-                        <h3 className="mt-1 font-sans text-lg font-semibold text-white">
+                        <h3 className="mt-1 font-sans text-lg font-semibold text-ink">
                           {ev.title}
                         </h3>
-                        <p className="text-xs text-silver">{ev.venue_name}</p>
+                        <p className="text-xs text-stone">{ev.venue_name}</p>
                       </div>
-                      <span className="rounded border border-lemon/40 bg-lemon/10 px-2 py-0.5 font-mono text-[10px] uppercase text-lemon">
+                      <span className="rounded-full bg-aluminum px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
                         {ev.status}
                       </span>
                     </div>
 
-                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-hairline bg-matte p-3 font-mono text-xs">
+                    <div className="te-recessed mt-4 grid grid-cols-2 gap-3 rounded-xl p-3 font-mono text-xs">
                       <div>
-                        <span className="block text-[10px] text-zinc-500">SOLD / CAP</span>
-                        <span className="text-white font-semibold">
+                        <span className="block text-[10px] text-stone">SOLD / CAP</span>
+                        <span className="font-semibold text-ink">
                           {sold} / {total}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-[10px] text-zinc-500">GROSS REVENUE</span>
-                        <span className="text-lemon font-semibold">{formatMoney(rev, ev.currency)}</span>
+                        <span className="block text-[10px] text-stone">GROSS REVENUE</span>
+                        <span className="font-semibold text-cobalt">
+                          {formatMoney(rev, ev.currency)}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-groove pt-4">
                     <Link
                       href={`/dashboard/checkin/${ev.id}`}
                       onClick={() => playSound('click')}
-                      className="inline-flex items-center gap-1.5 rounded bg-lemon px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-matte hover:shadow-lemon-glow"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-xs font-medium text-paper transition-colors hover:bg-signal"
                     >
                       <QrCode className="h-3.5 w-3.5" />
                       <span>QR Check-In</span>
@@ -850,7 +846,7 @@ export function OrganizerDashboardClient({
 
                     <Link
                       href={`/events/${ev.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded border border-hairline bg-matte px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-white hover:border-cyan hover:text-cyan"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-groove bg-chalk px-3.5 py-2 text-xs font-medium text-ink hover:border-cobalt hover:text-cobalt"
                     >
                       <span>Public Drop</span>
                       <ExternalLink className="h-3 w-3" />
@@ -859,7 +855,7 @@ export function OrganizerDashboardClient({
                     <button
                       type="button"
                       onClick={() => startEditEvent(ev)}
-                      className="inline-flex items-center gap-1.5 rounded border border-hairline bg-matte px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-silver hover:border-zinc-500 hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-groove bg-chalk px-3.5 py-2 text-xs font-medium text-stone hover:border-ink hover:text-ink"
                     >
                       <Edit3 className="h-3 w-3" />
                       <span>Edit</span>
@@ -872,15 +868,15 @@ export function OrganizerDashboardClient({
         )}
       </section>
 
-      {/* Live Attendee Roster */}
+      {/* Attendee Table */}
       <section className="space-y-4">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-silver">
+        <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-stone">
           RECENT ATTENDEE PASSES ({tickets.length})
         </h2>
 
-        <div className="hardware-panel overflow-x-auto rounded-xl">
+        <div className="te-panel overflow-x-auto rounded-2xl">
           <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-hairline bg-matte text-[10px] uppercase tracking-widest text-silver">
+            <thead className="border-b border-groove bg-chalk text-[10px] uppercase tracking-widest text-stone">
               <tr>
                 <th className="px-4 py-3">Ticket Code</th>
                 <th className="px-4 py-3">Attendee</th>
@@ -889,28 +885,28 @@ export function OrganizerDashboardClient({
                 <th className="px-4 py-3 text-right">Pass</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline">
+            <tbody className="divide-y divide-groove">
               {tickets.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-silver">
+                  <td colSpan={5} className="px-4 py-8 text-center text-stone">
                     No tickets sold yet. Share your public drop URL to start selling.
                   </td>
                 </tr>
               ) : (
                 tickets.map((t) => (
-                  <tr key={t.id} className="hover:bg-matte/60">
-                    <td className="px-4 py-3 font-semibold text-lemon">{t.ticket_code}</td>
+                  <tr key={t.id} className="hover:bg-chalk/60">
+                    <td className="px-4 py-3 font-semibold text-ink">{t.ticket_code}</td>
                     <td className="px-4 py-3">
-                      <span className="block text-white">{t.attendee_name}</span>
-                      <span className="text-[10px] text-zinc-500">{t.attendee_email}</span>
+                      <span className="block font-medium text-ink">{t.attendee_name}</span>
+                      <span className="text-[10px] text-stone">{t.attendee_email}</span>
                     </td>
-                    <td className="px-4 py-3 text-silver">{t.tier_name}</td>
+                    <td className="px-4 py-3 text-stone">{t.tier_name}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] uppercase ${
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
                           t.status === 'checked_in'
-                            ? 'bg-lemon/15 text-lemon'
-                            : 'bg-cyan/15 text-cyan'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-cobalt/10 text-cobalt'
                         }`}
                       >
                         {t.status}
@@ -919,7 +915,7 @@ export function OrganizerDashboardClient({
                     <td className="px-4 py-3 text-right">
                       <Link
                         href={`/tickets/${t.ticket_code}`}
-                        className="text-cyan hover:underline"
+                        className="font-medium text-cobalt hover:underline"
                       >
                         View QR →
                       </Link>

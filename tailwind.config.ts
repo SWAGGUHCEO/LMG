@@ -9,13 +9,16 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        matte: '#0A0A0A',
-        carbon: '#141414',
-        'carbon-elevated': '#1A1A1A',
-        hairline: '#262626',
-        silver: '#A1A1AA',
-        lemon: '#DFFF00',
-        cyan: '#00F0FF',
+        chalk: '#F5F4F0',
+        aluminum: '#EAE8E1',
+        'aluminum-deep': '#E0DDD5',
+        paper: '#FFFFFF',
+        groove: '#DCD9D0',
+        ink: '#111110',
+        stone: '#6B6963',
+        signal: '#E8491C',
+        cobalt: '#0047FF',
+        citrus: '#D4DF00',
       },
       fontFamily: {
         sans: ['var(--font-space-grotesk)', 'var(--font-inter)', 'system-ui', 'sans-serif'],
@@ -23,9 +26,12 @@ const config: Config = {
         mono: ['var(--font-jetbrains-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        'lemon-glow': '0 0 32px rgba(223, 255, 0, 0.18)',
-        'cyan-glow': '0 0 32px rgba(0, 240, 255, 0.18)',
-        hardware: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.45)',
+        panel: '0 1px 2px rgba(17, 17, 16, 0.04), 0 8px 24px rgba(17, 17, 16, 0.035)',
+        keycap:
+          '0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 4px rgba(17, 17, 16, 0.08), 0 1px 1px rgba(17, 17, 16, 0.06)',
+        'signal-key': '0 4px 16px rgba(232, 73, 28, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+        'cobalt-key': '0 4px 16px rgba(0, 71, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+        recessed: 'inset 0 1px 3px rgba(17, 17, 16, 0.08)',
       },
     },
   },

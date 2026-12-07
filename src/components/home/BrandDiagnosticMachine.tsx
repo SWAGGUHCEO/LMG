@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Cpu, ArrowRight, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Sliders, ArrowRight, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { DIAGNOSTIC_OPTIONS, generateBrandDiagnosis } from '@/lib/demo-data';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -45,14 +45,14 @@ export function BrandDiagnosticMachine() {
     <section className="space-y-6" aria-labelledby="diagnostic-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-lemon">
-            02 // 3-CLICK BRAND DIAGNOSTIC MACHINE
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone">
+            BRAND DIAGNOSTIC · 3 CLICKS
           </p>
           <h2
             id="diagnostic-heading"
-            className="mt-2 font-sans text-2xl font-semibold tracking-tight text-white sm:text-3xl"
+            className="mt-1.5 font-sans text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
           >
-            Diagnose Your Bottleneck in 10 Seconds.
+            Find where your brand is losing leverage.
           </h2>
         </div>
 
@@ -60,21 +60,20 @@ export function BrandDiagnosticMachine() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-silver hover:text-white"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-stone hover:text-ink"
           >
             <RotateCcw className="h-3 w-3" />
-            Reset Machine
+            Reset
           </button>
         )}
       </div>
 
-      <div className="hardware-panel grid gap-6 rounded-xl p-5 sm:p-7 lg:grid-cols-12">
-        {/* Left: 3 Tactile Selector Steps */}
+      <div className="te-panel grid gap-6 rounded-3xl p-6 sm:p-8 lg:grid-cols-12">
+        {/* Left: Machined Keycap Selectors */}
         <div className="space-y-6 lg:col-span-7">
-          {/* Step 1 */}
           <div>
-            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-widest text-silver">
-              STEP 01 // IDENTITY TYPE
+            <p className="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-stone">
+              01 · WHO YOU ARE
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {DIAGNOSTIC_OPTIONS.identityTypes.map((opt) => {
@@ -83,17 +82,17 @@ export function BrandDiagnosticMachine() {
                   <motion.button
                     key={opt}
                     type="button"
-                    whileTap={{ scale: 0.97 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => handleSelectIdentity(opt)}
-                    className={`flex items-center justify-between rounded border px-3.5 py-2.5 text-left font-mono text-xs transition-colors ${
+                    className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-xs font-medium transition-all ${
                       active
-                        ? 'border-lemon bg-lemon/15 text-lemon'
-                        : 'border-hairline bg-matte text-silver hover:border-zinc-600 hover:text-white'
+                        ? 'border-ink bg-ink text-paper shadow-keycap'
+                        : 'border-groove bg-chalk text-ink hover:border-ink/40 hover:bg-paper'
                     }`}
                   >
                     <span>{opt}</span>
                     <span
-                      className={`h-2 w-2 rounded-full ${active ? 'bg-lemon' : 'bg-zinc-700'}`}
+                      className={`h-2 w-2 rounded-full ${active ? 'bg-signal' : 'bg-groove'}`}
                     />
                   </motion.button>
                 );
@@ -101,10 +100,9 @@ export function BrandDiagnosticMachine() {
             </div>
           </div>
 
-          {/* Step 2 */}
-          <div className={identityType ? 'opacity-100' : 'opacity-50'}>
-            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-widest text-silver">
-              STEP 02 // BIGGEST BOTTLENECK
+          <div className={identityType ? 'opacity-100' : 'opacity-55'}>
+            <p className="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-stone">
+              02 · BIGGEST BOTTLENECK
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {DIAGNOSTIC_OPTIONS.bottlenecks.map((opt) => {
@@ -113,21 +111,21 @@ export function BrandDiagnosticMachine() {
                   <motion.button
                     key={opt}
                     type="button"
-                    whileTap={{ scale: 0.97 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => {
                       if (!identityType) setIdentityType(DIAGNOSTIC_OPTIONS.identityTypes[0]);
                       handleSelectBottleneck(opt);
                     }}
-                    className={`flex items-center justify-between gap-2 rounded border px-3.5 py-2.5 text-left font-mono text-xs transition-colors ${
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-xs font-medium transition-all ${
                       active
-                        ? 'border-lemon bg-lemon/15 text-lemon'
-                        : 'border-hairline bg-matte text-silver hover:border-zinc-600 hover:text-white'
+                        ? 'border-ink bg-ink text-paper shadow-keycap'
+                        : 'border-groove bg-chalk text-ink hover:border-ink/40 hover:bg-paper'
                     }`}
                   >
                     <span>{opt}</span>
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full ${
-                        active ? 'bg-lemon' : 'bg-zinc-700'
+                        active ? 'bg-signal' : 'bg-groove'
                       }`}
                     />
                   </motion.button>
@@ -136,10 +134,9 @@ export function BrandDiagnosticMachine() {
             </div>
           </div>
 
-          {/* Step 3 */}
-          <div className={bottleneck ? 'opacity-100' : 'opacity-50'}>
-            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-widest text-silver">
-              STEP 03 // TARGET SCALE
+          <div className={bottleneck ? 'opacity-100' : 'opacity-55'}>
+            <p className="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-stone">
+              03 · TARGET SCALE
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
               {DIAGNOSTIC_OPTIONS.targetScales.map((opt) => {
@@ -148,19 +145,19 @@ export function BrandDiagnosticMachine() {
                   <motion.button
                     key={opt}
                     type="button"
-                    whileTap={{ scale: 0.97 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => {
                       if (!identityType) setIdentityType(DIAGNOSTIC_OPTIONS.identityTypes[0]);
                       if (!bottleneck) setBottleneck(DIAGNOSTIC_OPTIONS.bottlenecks[0]);
                       handleSelectScale(opt);
                     }}
-                    className={`flex items-center justify-between gap-2 rounded border px-3 py-2.5 text-left font-mono text-xs transition-colors ${
+                    className={`rounded-xl border px-3.5 py-3 text-left text-xs font-medium transition-all ${
                       active
-                        ? 'border-lemon bg-lemon text-matte font-semibold'
-                        : 'border-hairline bg-matte text-silver hover:border-zinc-600 hover:text-white'
+                        ? 'border-signal bg-signal text-paper shadow-signal-key'
+                        : 'border-groove bg-chalk text-ink hover:border-ink/40 hover:bg-paper'
                     }`}
                   >
-                    <span>{opt}</span>
+                    {opt}
                   </motion.button>
                 );
               })}
@@ -168,31 +165,31 @@ export function BrandDiagnosticMachine() {
           </div>
         </div>
 
-        {/* Right: Strategic Output Readout Screen */}
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-matte p-5 lg:col-span-5">
+        {/* Right: Brushed Aluminum Readout Bay */}
+        <div className="te-recessed flex flex-col justify-between rounded-2xl p-6 lg:col-span-5">
           {diagnosis ? (
             <motion.div
               key={diagnosis.summary}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               className="flex h-full flex-col justify-between space-y-5"
             >
               <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-hairline pb-3">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-lemon">
-                    {`${diagnosis.code} // READY`}
+                <div className="flex items-center justify-between border-b border-groove pb-3">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-signal">
+                    {`${diagnosis.code} · READY`}
                   </span>
-                  <CheckCircle2 className="h-4 w-4 text-lemon" />
+                  <CheckCircle2 className="h-4 w-4 text-signal" />
                 </div>
 
-                <h3 className="font-sans text-lg font-semibold leading-snug text-white">
+                <h3 className="font-sans text-lg font-semibold leading-snug text-ink">
                   {diagnosis.headline}
                 </h3>
 
-                <ul className="space-y-3 text-xs leading-relaxed text-silver">
+                <ul className="space-y-3 text-xs leading-relaxed text-stone">
                   {diagnosis.points.map((point, idx) => (
                     <li key={idx} className="flex gap-2.5">
-                      <span className="font-mono text-lemon">0{idx + 1}</span>
+                      <span className="font-mono font-semibold text-ink">0{idx + 1}</span>
                       <span>{point}</span>
                     </li>
                   ))}
@@ -211,30 +208,30 @@ export function BrandDiagnosticMachine() {
                     message: `Diagnostic Output: ${diagnosis.headline}\nTarget Scale: ${targetScale}`,
                   })
                 }
-                className="inline-flex w-full items-center justify-center gap-2 rounded bg-lemon px-4 py-3 font-mono text-xs font-semibold uppercase tracking-wider text-matte hover:shadow-lemon-glow"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 text-xs font-medium text-paper transition-colors hover:bg-signal"
               >
-                <span>Open Pre-Filled Studio Inquiry</span>
+                <span>Open Pre-Filled Inquiry</span>
                 <ArrowRight className="h-4 w-4" />
               </motion.button>
             </motion.div>
           ) : (
-            <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center">
-              <div className="mb-3 rounded-lg border border-hairline bg-carbon p-3 text-silver">
-                <Cpu className="h-6 w-6" />
+            <div className="flex h-full min-h-[250px] flex-col items-center justify-center text-center">
+              <div className="mb-3 rounded-2xl border border-groove bg-paper p-3 text-stone shadow-keycap">
+                <Sliders className="h-5 w-5" />
               </div>
-              <p className="font-mono text-xs uppercase tracking-widest text-white">
-                AWAITING 3 INPUTS
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-ink">
+                SELECT 3 INPUTS
               </p>
-              <p className="mt-2 max-w-xs text-xs leading-relaxed text-silver">
-                Select your Identity Type, Biggest Bottleneck, and Target Scale to generate an
-                instant 3-point Lemon Music Group strategic diagnosis.
+              <p className="mt-2 max-w-xs text-xs leading-relaxed text-stone">
+                Pick your identity type, biggest bottleneck, and target scale for an instant
+                tailored studio diagnosis.
               </p>
-              <div className="mt-5 flex items-center gap-2 font-mono text-[10px] text-zinc-500">
-                <span className={identityType ? 'text-lemon' : ''}>[01]</span>
-                <span>→</span>
-                <span className={bottleneck ? 'text-lemon' : ''}>[02]</span>
-                <span>→</span>
-                <span className={targetScale ? 'text-lemon' : ''}>[03]</span>
+              <div className="mt-5 flex items-center gap-2 font-mono text-[11px] text-stone/60">
+                <span className={identityType ? 'font-bold text-signal' : ''}>01</span>
+                <span>&middot;</span>
+                <span className={bottleneck ? 'font-bold text-signal' : ''}>02</span>
+                <span>&middot;</span>
+                <span className={targetScale ? 'font-bold text-signal' : ''}>03</span>
               </div>
             </div>
           )}

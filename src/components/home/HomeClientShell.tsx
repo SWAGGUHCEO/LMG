@@ -18,9 +18,8 @@ export function HomeClientShell({ events, isDemo }: HomeClientShellProps) {
 
   return (
     <>
-      <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12 lg:px-8">
-        {/* Prominent 2-Cartridge Hardware Mode Switch */}
-        <div className="mb-10 sm:mb-12">
+      <main className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+        <div className="mb-8 sm:mb-10">
           <ModeCartridgeSwitch />
         </div>
 

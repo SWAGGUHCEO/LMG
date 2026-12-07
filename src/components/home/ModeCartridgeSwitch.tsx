@@ -1,7 +1,6 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Sparkles, Ticket } from 'lucide-react';
 import { useSystem } from '@/components/providers/SystemProvider';
 
 export function ModeCartridgeSwitch() {
@@ -9,18 +8,11 @@ export function ModeCartridgeSwitch() {
   const isStudio = mode === 'studio';
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
-      <div className="mb-2 flex items-center justify-between px-1 font-mono text-[10px] uppercase tracking-[0.22em] text-silver">
-        <span>SELECT SYSTEM CARTRIDGE</span>
-        <span className={isStudio ? 'text-lemon' : 'text-cyan'}>
-          ACTIVE: {isStudio ? '01 // STUDIO' : '02 // LIVE TICKETS'}
-        </span>
-      </div>
-
+    <div className="mx-auto w-full max-w-xl">
       <div
         role="tablist"
         aria-label="Lemon Music Group Dual Mode Switch"
-        className="hardware-panel relative grid grid-cols-2 gap-1.5 rounded-xl bg-carbon p-1.5"
+        className="te-recessed relative grid grid-cols-2 gap-1.5 rounded-2xl p-1.5"
       >
         {/* MODE A: STUDIO */}
         <button
@@ -28,37 +20,31 @@ export function ModeCartridgeSwitch() {
           role="tab"
           aria-selected={isStudio}
           onClick={() => setMode('studio')}
-          className={`relative z-10 flex items-center justify-between rounded-lg px-3.5 py-3.5 text-left transition-colors sm:px-5 ${
-            isStudio ? 'text-matte' : 'text-silver hover:text-white'
+          className={`relative z-10 flex items-center justify-between rounded-xl px-4 py-3 text-left transition-colors sm:px-5 ${
+            isStudio ? 'text-ink' : 'text-stone hover:text-ink'
           }`}
         >
           {isStudio && (
             <motion.div
               layoutId="cartridge-active-bg"
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className="absolute inset-0 -z-10 rounded-lg bg-lemon shadow-lemon-glow"
+              className="absolute inset-0 -z-10 rounded-xl border border-groove bg-paper shadow-keycap"
             />
           )}
           <div>
             <div className="flex items-center gap-2">
               <span
-                className={`h-2 w-2 rounded-full ${
-                  isStudio ? 'bg-matte' : 'bg-zinc-600'
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  isStudio ? 'bg-signal' : 'bg-stone/35'
                 }`}
               />
-              <span className="font-mono text-xs font-bold tracking-wider sm:text-sm">
-                01 // STUDIO
-              </span>
+              <span className="font-mono text-xs font-semibold tracking-wider">01 STUDIO</span>
             </div>
-            <p
-              className={`mt-1 font-mono text-[10px] tracking-wide hidden sm:block ${
-                isStudio ? 'text-matte/75' : 'text-zinc-500'
-              }`}
-            >
-              Direction · Production · Psychology
+            <p className="mt-0.5 hidden text-[11px] text-stone sm:block">
+              Direction &amp; Brand Psychology
             </p>
           </div>
-          <Sparkles className="h-4 w-4 shrink-0" />
+          <span className="font-mono text-[10px] uppercase tracking-widest text-stone">A</span>
         </button>
 
         {/* MODE B: LIVE TICKETS */}
@@ -67,37 +53,33 @@ export function ModeCartridgeSwitch() {
           role="tab"
           aria-selected={!isStudio}
           onClick={() => setMode('live')}
-          className={`relative z-10 flex items-center justify-between rounded-lg px-3.5 py-3.5 text-left transition-colors sm:px-5 ${
-            !isStudio ? 'text-matte' : 'text-silver hover:text-white'
+          className={`relative z-10 flex items-center justify-between rounded-xl px-4 py-3 text-left transition-colors sm:px-5 ${
+            !isStudio ? 'text-ink' : 'text-stone hover:text-ink'
           }`}
         >
           {!isStudio && (
             <motion.div
               layoutId="cartridge-active-bg"
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className="absolute inset-0 -z-10 rounded-lg bg-cyan shadow-cyan-glow"
+              className="absolute inset-0 -z-10 rounded-xl border border-groove bg-paper shadow-keycap"
             />
           )}
           <div>
             <div className="flex items-center gap-2">
               <span
-                className={`h-2 w-2 rounded-full ${
-                  !isStudio ? 'bg-matte animate-pulse' : 'bg-zinc-600'
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  !isStudio ? 'bg-cobalt animate-pulse' : 'bg-stone/35'
                 }`}
               />
-              <span className="font-mono text-xs font-bold tracking-wider sm:text-sm">
-                02 // LIVE TICKETS
+              <span className="font-mono text-xs font-semibold tracking-wider">
+                02 LIVE TICKETS
               </span>
             </div>
-            <p
-              className={`mt-1 font-mono text-[10px] tracking-wide hidden sm:block ${
-                !isStudio ? 'text-matte/75' : 'text-zinc-500'
-              }`}
-            >
-              Event Drops · $1/Ticket Launchpad
+            <p className="mt-0.5 hidden text-[11px] text-stone sm:block">
+              Event Drops &amp; $1 Ticketing
             </p>
           </div>
-          <Ticket className="h-4 w-4 shrink-0" />
+          <span className="font-mono text-[10px] uppercase tracking-widest text-stone">B</span>
         </button>
       </div>
     </div>

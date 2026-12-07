@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     siteName: 'Lemon Music Group',
     title: 'Lemon Music Group — We Build Cultural Gravity',
     description:
-      'Dual-mode global ecosystem: High-Ticket Creative Direction & Brand Psychology Studio + Next-Gen Event Ticketing ($1/ticket, organizers keep up to 98%).',
+      'Dual-mode global ecosystem: Creative Direction & Brand Psychology Studio + Next-Gen Event Ticketing ($1/ticket, organizers keep up to 98%).',
   },
   twitter: {
     card: 'summary_large_image',
@@ -69,8 +69,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0A0A0A',
-  colorScheme: 'dark',
+  themeColor: '#F5F4F0',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({
@@ -84,9 +84,9 @@ export default function RootLayout({
       data-mode="studio"
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-body bg-matte text-white antialiased selection:bg-lemon selection:text-matte">
+      <body className="font-body bg-chalk text-ink antialiased">
         <SystemProvider>
-          <div className="relative min-h-screen flex flex-col neo-grid-bg">
+          <div className="relative flex min-h-screen flex-col">
             <TopNav />
             <div className="flex-1 pb-24">{children}</div>
             <ExplorationHud />

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Volume2, VolumeX, ArrowUpRight, LayoutDashboard } from 'lucide-react';
+import { Volume2, VolumeX, ArrowUpRight } from 'lucide-react';
 import { useSystem } from '@/components/providers/SystemProvider';
 
 export function TopNav() {
@@ -12,43 +12,39 @@ export function TopNav() {
   const isLive = mode === 'live';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline bg-matte/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Hardware Brand Mark */}
+    <header className="sticky top-0 z-40 border-b border-groove bg-chalk/85 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Hardware Brand Mark — tiny physical Lemon LED dot on warm light metal */}
         <Link
           href="/"
           onClick={() => playSound('click')}
-          className="group inline-flex items-center gap-3"
+          className="group inline-flex items-center gap-2.5"
         >
           <span
-            className={`h-2.5 w-2.5 rounded-[2px] transition-colors duration-300 ${
-              isLive ? 'bg-cyan shadow-cyan-glow' : 'bg-lemon shadow-lemon-glow'
-            }`}
+            className="h-2.5 w-2.5 rounded-full bg-citrus ring-1 ring-ink/15 transition-transform group-hover:scale-110"
+            aria-hidden="true"
           />
-          <span className="font-mono text-xs font-medium tracking-[0.22em] text-white">
+          <span className="font-sans text-xs font-semibold tracking-[0.18em] text-ink">
             LEMON MUSIC GROUP
-          </span>
-          <span className="hidden rounded border border-hairline bg-carbon px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-silver sm:inline-block">
-            {isLive ? '02 // LIVE' : '01 // STUDIO'}
           </span>
         </Link>
 
-        {/* Center Navigation */}
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Main navigation">
+        {/* Quiet Editorial Navigation */}
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
           <Link
             href="/"
             onClick={() => playSound('click')}
-            className={`font-mono text-xs uppercase tracking-wider transition-colors ${
-              pathname === '/' ? 'text-white' : 'text-silver hover:text-white'
+            className={`text-xs font-medium tracking-wide transition-colors ${
+              pathname === '/' ? 'text-ink' : 'text-stone hover:text-ink'
             }`}
           >
-            Ecosystem
+            Overview
           </Link>
           <Link
             href="/events/berlin-frequency-01"
             onClick={() => playSound('click')}
-            className={`font-mono text-xs uppercase tracking-wider transition-colors ${
-              pathname.startsWith('/events') ? 'text-white' : 'text-silver hover:text-white'
+            className={`text-xs font-medium tracking-wide transition-colors ${
+              pathname.startsWith('/events') ? 'text-ink' : 'text-stone hover:text-ink'
             }`}
           >
             Live Drops
@@ -56,41 +52,37 @@ export function TopNav() {
           <Link
             href="/dashboard"
             onClick={() => playSound('click')}
-            className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider transition-colors ${
-              pathname.startsWith('/dashboard') ? 'text-white' : 'text-silver hover:text-white'
+            className={`text-xs font-medium tracking-wide transition-colors ${
+              pathname.startsWith('/dashboard') ? 'text-ink' : 'text-stone hover:text-ink'
             }`}
           >
-            <LayoutDashboard className="h-3.5 w-3.5" />
             Organizer Hub
           </Link>
         </nav>
 
-        {/* Right Hardware Controls */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Web Audio SFX Hardware Toggle (Muted by Default) */}
+        {/* Right Physical Hardware Controls */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
           <motion.button
             type="button"
-            whileTap={{ scale: 0.94 }}
+            whileTap={{ scale: 0.95 }}
             onClick={toggleSfx}
             aria-pressed={sfxEnabled}
-            title="Toggle minimalist synthesizer click audio"
-            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider transition-colors ${
+            title="Toggle subtle synthesizer click feedback"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[10px] font-medium uppercase tracking-wider transition-all ${
               sfxEnabled
-                ? isLive
-                  ? 'border-cyan/60 bg-cyan/10 text-cyan'
-                  : 'border-lemon/60 bg-lemon/10 text-lemon'
-                : 'border-hairline bg-carbon text-silver hover:border-zinc-600 hover:text-white'
+                ? 'border-ink bg-ink text-paper'
+                : 'border-groove bg-paper text-stone hover:border-ink/40 hover:text-ink'
             }`}
           >
-            {sfxEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-            <span>SFX: {sfxEnabled ? 'ON' : 'OFF'}</span>
+            {sfxEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            <span>SFX {sfxEnabled ? 'ON' : 'OFF'}</span>
           </motion.button>
 
           {isLive ? (
             <Link
               href="/dashboard"
               onClick={() => playSound('click')}
-              className="inline-flex items-center gap-1.5 rounded bg-cyan px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-matte transition-transform active:scale-95 hover:brightness-110"
+              className="inline-flex items-center gap-1 rounded-full bg-cobalt px-4 py-1.5 text-xs font-medium text-paper shadow-cobalt-key transition-transform active:scale-95 hover:brightness-110"
             >
               <span>Host Event</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -98,11 +90,11 @@ export function TopNav() {
           ) : (
             <motion.button
               type="button"
-              whileTap={{ scale: 0.95 }}
+              whileTap={{ scale: 0.96 }}
               onClick={() => openInquiryModal()}
-              className="inline-flex items-center gap-1.5 rounded bg-lemon px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-matte transition-all hover:shadow-lemon-glow"
+              className="inline-flex items-center gap-1 rounded-full bg-ink px-4 py-1.5 text-xs font-medium text-paper transition-colors hover:bg-signal"
             >
-              <span>Inquire</span>
+              <span>Work With Us</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </motion.button>
           )}

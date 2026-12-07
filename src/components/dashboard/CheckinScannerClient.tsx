@@ -225,64 +225,60 @@ export function CheckinScannerClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-silver hover:text-white"
+          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-stone hover:text-ink"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Organizer Hub
         </Link>
 
-        <span className="rounded border border-lemon/40 bg-lemon/10 px-2.5 py-1 font-mono text-xs font-bold text-lemon">
+        <span className="rounded-full bg-ink px-3 py-1 font-mono text-xs font-semibold text-paper">
           CHECKED IN: {checkedInCount} / {tickets.length}
         </span>
       </div>
 
       <div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan">
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-cobalt">
           DOOR CHECK-IN SCANNER
         </p>
-        <h1 className="mt-1 font-sans text-2xl font-bold text-white sm:text-3xl">{eventTitle}</h1>
+        <h1 className="mt-1 font-sans text-2xl font-semibold text-ink sm:text-3xl">{eventTitle}</h1>
       </div>
 
-      {/* Instant Verification Banner */}
       {feedback && (
         <motion.div
           key={`${feedback.code}-${feedback.headline}`}
-          initial={{ opacity: 0, scale: 0.96 }}
+          initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
-          className={`flex items-start gap-3 rounded-xl border p-4 ${
+          className={`flex items-start gap-3 rounded-2xl border p-4 ${
             feedback.ok
-              ? 'border-lemon bg-lemon/15 text-lemon'
-              : 'border-red-500 bg-red-500/15 text-red-400'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+              : 'border-red-300 bg-red-50 text-red-900'
           }`}
         >
           {feedback.ok ? (
-            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
           ) : (
-            <XCircle className="mt-0.5 h-6 w-6 shrink-0" />
+            <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
           )}
           <div>
             <p className="font-mono text-sm font-bold uppercase tracking-wider">
               {feedback.headline} — {feedback.code}
             </p>
-            <p className="mt-0.5 text-xs text-white">{feedback.detail}</p>
+            <p className="mt-0.5 text-xs">{feedback.detail}</p>
           </div>
         </motion.div>
       )}
 
-      {/* Camera Viewfinder & Code Entry */}
-      <section className="hardware-panel space-y-4 rounded-2xl p-5">
+      <section className="te-panel space-y-4 rounded-3xl p-5 sm:p-6">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-white">
-            <ScanLine className="h-4 w-4 text-cyan" />
+          <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink">
+            <ScanLine className="h-4 w-4 text-cobalt" />
             QR CAMERA VIEWFINDER
           </span>
           <button
             type="button"
             onClick={cameraActive ? stopCamera : startCamera}
-            className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider ${
-              cameraActive
-                ? 'border border-red-500/50 bg-red-500/10 text-red-400'
-                : 'bg-cyan text-matte'
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${
+              cameraActive ? 'bg-signal text-paper' : 'bg-cobalt text-paper'
             }`}
           >
             {cameraActive ? <CameraOff className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
@@ -291,21 +287,20 @@ export function CheckinScannerClient({
         </div>
 
         {cameraActive && (
-          <div className="relative overflow-hidden rounded-xl border border-cyan/50 bg-black">
+          <div className="relative overflow-hidden rounded-2xl border border-cobalt/40 bg-ink">
             <video ref={videoRef} playsInline muted className="h-64 w-full object-cover" />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="h-40 w-40 rounded-lg border-2 border-lemon/80" />
+              <div className="h-40 w-40 rounded-xl border-2 border-paper/90" />
             </div>
           </div>
         )}
 
         {cameraError && (
-          <p className="rounded border border-hairline bg-matte px-3 py-2 font-mono text-[11px] text-silver">
+          <p className="rounded-xl border border-groove bg-chalk px-3 py-2 font-mono text-[11px] text-stone">
             {cameraError}
           </p>
         )}
 
-        {/* Manual / USB Scanner Code Entry */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -318,52 +313,51 @@ export function CheckinScannerClient({
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
             placeholder="Scan or type ticket code (e.g. LMG-8K4X-92QP)"
-            className="flex-1 rounded-lg border border-hairline bg-matte px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-white placeholder:text-zinc-600 focus:border-lemon focus:outline-none"
+            className="flex-1 rounded-xl border border-groove bg-chalk px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-ink placeholder:text-stone/60 focus:border-ink focus:bg-paper focus:outline-none"
           />
           <button
             type="submit"
             disabled={checking || !codeInput.trim()}
-            className="rounded-lg bg-lemon px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-matte disabled:opacity-50"
+            className="rounded-full bg-ink px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-paper hover:bg-signal disabled:opacity-50"
           >
             Verify
           </button>
         </form>
       </section>
 
-      {/* Tap-to-Check-In Guest List */}
-      <section className="hardware-panel space-y-4 rounded-2xl p-5">
+      <section className="te-panel space-y-4 rounded-3xl p-5 sm:p-6">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-500" />
+          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-stone" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search guest name, email, or ticket code..."
-            className="w-full rounded-lg border border-hairline bg-matte py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-zinc-600 focus:border-cyan focus:outline-none"
+            className="w-full rounded-xl border border-groove bg-chalk py-2.5 pl-9 pr-3 text-xs text-ink placeholder:text-stone/60 focus:border-ink focus:bg-paper focus:outline-none"
           />
         </div>
 
-        <div className="divide-y divide-hairline">
+        <div className="divide-y divide-groove">
           {filteredTickets.map((t) => {
             const done = t.status === 'checked_in';
             return (
               <div key={t.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-sans text-sm font-medium text-white">{t.attendee_name}</p>
-                  <p className="font-mono text-[11px] text-silver">
-                    <span className="text-lemon">{t.ticket_code}</span> · {t.tier_name}
+                  <p className="font-sans text-sm font-medium text-ink">{t.attendee_name}</p>
+                  <p className="font-mono text-[11px] text-stone">
+                    <span className="font-semibold text-ink">{t.ticket_code}</span> · {t.tier_name}
                   </p>
                 </div>
 
                 {done ? (
-                  <span className="rounded border border-lemon/40 bg-lemon/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-lemon">
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 font-mono text-[10px] font-bold uppercase text-emerald-800">
                     CHECKED IN
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => verifyTicketCode(t.ticket_code)}
-                    className="rounded border border-cyan/50 bg-cyan/10 px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-cyan hover:bg-cyan hover:text-matte transition-colors"
+                    className="rounded-full border border-cobalt bg-cobalt/10 px-3.5 py-1 font-mono text-[10px] font-bold uppercase text-cobalt transition-colors hover:bg-cobalt hover:text-paper"
                   >
                     Check In
                   </button>

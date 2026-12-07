@@ -88,40 +88,41 @@ export default function AuthPage() {
     <main className="mx-auto max-w-md px-4 pt-12 sm:px-6">
       <Link
         href="/"
-        className="mb-6 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-silver hover:text-white"
+        className="mb-6 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-stone hover:text-ink"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to Home
       </Link>
 
-      <div className="hardware-panel rounded-2xl p-6 sm:p-8">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-lemon">
-          LEMON ORGANIZER ACCESS
+      <div className="te-panel rounded-3xl p-6 sm:p-8">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-cobalt">
+          ORGANIZER ACCESS
         </p>
-        <h1 className="mt-2 font-sans text-2xl font-semibold text-white">
-          {authTab === 'signin' ? 'Sign In to Control Room' : 'Create Organizer Account'}
+        <h1 className="mt-2 font-sans text-2xl font-semibold text-ink">
+          {authTab === 'signin' ? 'Sign In to Dashboard' : 'Create Organizer Account'}
         </h1>
-        <p className="mt-1 text-xs text-silver">
+        <p className="mt-1 text-xs text-stone">
           Launch event drops, connect Stripe Express payouts, and scan QR passes at the door.
         </p>
 
         {!configured && (
-          <div className="mt-4 rounded-lg border border-cyan/40 bg-cyan/10 p-3 font-mono text-[11px] text-cyan">
-            Supabase keys not configured in <code>.env.local</code> yet. You can preview the full
-            dashboard immediately in Demo Mode.
+          <div className="mt-4 rounded-xl border border-cobalt/30 bg-cobalt/5 p-3 font-mono text-[11px] text-cobalt">
+            Supabase keys not configured in <code>.env.local</code> yet. Preview the dashboard in
+            Demo Mode immediately.
           </div>
         )}
 
-        {/* Mode Tabs */}
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg border border-hairline bg-matte p-1 font-mono text-xs">
+        <div className="te-recessed mt-5 grid grid-cols-2 gap-1 rounded-xl p-1 font-mono text-xs">
           <button
             type="button"
             onClick={() => {
               playSound('click');
               setAuthTab('signin');
             }}
-            className={`rounded py-2 uppercase tracking-wider transition-colors ${
-              authTab === 'signin' ? 'bg-lemon font-bold text-matte' : 'text-silver hover:text-white'
+            className={`rounded-lg py-2 uppercase tracking-wider transition-all ${
+              authTab === 'signin'
+                ? 'bg-paper font-semibold text-ink shadow-keycap'
+                : 'text-stone hover:text-ink'
             }`}
           >
             Sign In
@@ -132,8 +133,10 @@ export default function AuthPage() {
               playSound('click');
               setAuthTab('signup');
             }}
-            className={`rounded py-2 uppercase tracking-wider transition-colors ${
-              authTab === 'signup' ? 'bg-lemon font-bold text-matte' : 'text-silver hover:text-white'
+            className={`rounded-lg py-2 uppercase tracking-wider transition-all ${
+              authTab === 'signup'
+                ? 'bg-paper font-semibold text-ink shadow-keycap'
+                : 'text-stone hover:text-ink'
             }`}
           >
             Create Account
@@ -144,22 +147,22 @@ export default function AuthPage() {
           type="button"
           disabled={loading}
           onClick={handleGoogleAuth}
-          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-matte px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-wider text-white transition-colors hover:border-zinc-500"
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-groove bg-chalk px-4 py-2.5 text-xs font-medium text-ink transition-colors hover:border-ink"
         >
-          <Chrome className="h-4 w-4 text-lemon" />
+          <Chrome className="h-4 w-4 text-cobalt" />
           <span>Continue with Google</span>
         </button>
 
-        <div className="my-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-zinc-600">
-          <span className="h-px flex-1 bg-hairline" />
+        <div className="my-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-stone">
+          <span className="h-px flex-1 bg-groove" />
           <span>OR EMAIL</span>
-          <span className="h-px flex-1 bg-hairline" />
+          <span className="h-px flex-1 bg-groove" />
         </div>
 
         <form onSubmit={handleEmailAuth} className="space-y-4">
           {authTab === 'signup' && (
             <div>
-              <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+              <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
                 Full Name / Collective
               </label>
               <input
@@ -168,34 +171,34 @@ export default function AuthPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Lemon Presents"
-                className="w-full rounded border border-hairline bg-matte px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-lemon focus:outline-none"
+                className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink placeholder:text-stone/60 focus:border-ink focus:bg-paper focus:outline-none"
               />
             </div>
           )}
 
           <div>
-            <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+            <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
               Email
             </label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-500" />
+              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-stone" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="w-full rounded border border-hairline bg-matte py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-lemon focus:outline-none"
+                className="w-full rounded-xl border border-groove bg-chalk py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-stone/60 focus:border-ink focus:bg-paper focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-silver">
+            <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
               Password
             </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-500" />
+              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-stone" />
               <input
                 type="password"
                 required
@@ -203,18 +206,18 @@ export default function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded border border-hairline bg-matte py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-lemon focus:outline-none"
+                className="w-full rounded-xl border border-groove bg-chalk py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-stone/60 focus:border-ink focus:bg-paper focus:outline-none"
               />
             </div>
           </div>
 
           {error && (
-            <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 font-mono text-xs text-red-400">
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}
             </p>
           )}
           {message && (
-            <p className="rounded border border-lemon/40 bg-lemon/10 px-3 py-2 font-mono text-xs text-lemon">
+            <p className="rounded-xl border border-cobalt/30 bg-cobalt/5 px-3 py-2 text-xs text-cobalt">
               {message}
             </p>
           )}
@@ -223,11 +226,11 @@ export default function AuthPage() {
             type="submit"
             disabled={loading}
             whileTap={{ scale: 0.97 }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-lemon px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-matte hover:shadow-lemon-glow disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-3 text-xs font-medium text-paper transition-colors hover:bg-cobalt disabled:opacity-60"
           >
             <span>
               {loading
-                ? 'AUTHENTICATING...'
+                ? 'Authenticating...'
                 : authTab === 'signin'
                   ? 'Enter Dashboard'
                   : 'Create Account'}
