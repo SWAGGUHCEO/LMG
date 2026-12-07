@@ -24,8 +24,8 @@ export async function generateMetadata({
       event.description.slice(0, 155) ||
       `Secure tickets for ${event.title} via Lemon Music Group.`,
     openGraph: {
-      title: `${event.title} // Lemon Live Drop`,
-      description: `${event.venue_name}, ${event.city} — Official Neo-Arcade QR Tickets.`,
+      title: `${event.title} — Lemon Music Group`,
+      description: `${event.venue_name}, ${event.city} — Official QR Tickets.`,
       images: event.cover_image_url ? [event.cover_image_url] : undefined,
     },
   };

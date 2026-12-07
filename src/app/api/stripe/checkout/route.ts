@@ -14,7 +14,10 @@ const checkoutSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
+  const origin =
+    request.headers.get('origin') ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    new URL(request.url).origin;
 
   try {
     const body = await request.json();
@@ -27,24 +30,21 @@ export async function POST(request: Request) {
     const stripe = getStripe();
     const admin = createAdminSupabase();
 
-    // Seamless preview checkout if Stripe or Supabase keys are not yet configured, or for demo events
     if (!stripe || !admin || !isServerSupabaseConfigured() || eventId.startsWith('demo-')) {
       const ticketCode = generateTicketCode();
-      return NextResponse.json({
-        demo: true,
-        ticketCode,
-      });
+      return NextResponse.json({ demo: true, ticketCode });
     }
 
-    // Fetch live event + tier + organizer Stripe Connect details
     const { data: event } = await admin
       .from('events')
-      .select('*, profiles!events_organizer_id_fkey(id, stripe_account_id, stripe_onboarding_complete, zero_fee_tickets_remaining)')
+      .select(
+        '*, profiles!events_organizer_id_fkey(id, stripe_account_id, stripe_onboarding_complete, zero_fee_tickets_remaining)'
+      )
       .eq('id', eventId)
       .single();
 
     if (!event) {
-      return NextResponse.json({ error: 'Event drop not found.' }, { status: 404 });
+      return NextResponse.json({ error: 'Event not found.' }, { status: 404 });
     }
 
     const { data: tier } = await admin
@@ -72,9 +72,10 @@ export async function POST(request: Request) {
       zero_fee_tickets_remaining: number;
     } | null;
 
+    const currency = (event.currency || 'EUR').toUpperCase();
     const subtotalCents = tier.price_cents * quantity;
 
-    // Free Ticket Instant Issuance (0€ checkout without Stripe redirect)
+    // Free ticket instant issuance (0€ checkout without Stripe redirect)
     if (subtotalCents === 0) {
       const { data: reserved } = await admin.rpc('increment_tier_sold', {
         p_tier_id: tier.id,
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
           subtotal_cents: 0,
           platform_fee_cents: 0,
           total_cents: 0,
-          currency: event.currency || 'USD',
+          currency,
           status: 'paid',
         })
         .select('id')
@@ -114,10 +115,9 @@ export async function POST(request: Request) {
         );
       }
 
-      return NextResponse.json({ ticketCode: codes[0] });
+      return NextResponse.json({ ticketCode: codes[0], orderId: order?.id });
     }
 
-    // Paid Ticket via Stripe Connect Express (Direct to Organizer + Lemon Platform Fee)
     const { feeCents, billableTickets } = calculatePlatformFeeCents({
       unitPriceCents: tier.price_cents,
       quantity,
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
         {
           quantity,
           price_data: {
-            currency: (event.currency || 'usd').toLowerCase(),
+            currency: currency.toLowerCase(),
             unit_amount: tier.price_cents,
             product_data: {
               name: `${event.title} — ${tier.name}`,
@@ -170,16 +170,15 @@ export async function POST(request: Request) {
       cancel_url: `${origin}/events/${eventSlug}`,
     });
 
-    // Record pending order for idempotent webhook fulfillment
     await admin.from('orders').insert({
       event_id: event.id,
       buyer_name: buyerName,
       buyer_email: buyerEmail,
       stripe_checkout_session_id: session.id,
       subtotal_cents: subtotalCents,
-      platform_fee_cents: feeCents,
+      platform_fee_cents: hasConnectedExpress ? feeCents : 0,
       total_cents: subtotalCents,
-      currency: event.currency || 'USD',
+      currency,
       status: 'pending',
     });
 

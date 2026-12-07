@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import jsQR from 'jsqr';
 import { ArrowLeft, Camera, CameraOff, CheckCircle2, XCircle, Search } from 'lucide-react';
 import type { TicketRecord } from '@/lib/types';
 
@@ -19,6 +20,29 @@ interface ScanFeedback {
   code: string;
 }
 
+function playDoorTone(ok: boolean) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = ok ? 'sine' : 'sawtooth';
+    osc.frequency.setValueAtTime(ok ? 880 : 210, ctx.currentTime);
+    if (ok) osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.24);
+  } catch {
+    // Audio optional
+  }
+}
+
 export function CheckinScannerClient({
   eventId,
   eventTitle,
@@ -34,21 +58,25 @@ export function CheckinScannerClient({
   const [checking, setChecking] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const lastScannedRef = useRef<string>('');
+  const checkingRef = useRef<boolean>(false);
 
   const checkedInCount = tickets.filter((t) => t.status === 'checked_in').length;
 
   const verifyTicketCode = useCallback(
     async (rawCode: string) => {
       const code = rawCode.trim().toUpperCase();
-      if (!code || checking) return;
+      if (!code || checkingRef.current) return;
+      checkingRef.current = true;
       setChecking(true);
 
       try {
         if (isDemo) {
           const match = tickets.find((t) => t.ticket_code.toUpperCase() === code);
           if (!match) {
+            playDoorTone(false);
             setFeedback({
               ok: false,
               headline: 'Invalid Ticket',
@@ -58,6 +86,7 @@ export function CheckinScannerClient({
             return;
           }
           if (match.status === 'checked_in') {
+            playDoorTone(false);
             setFeedback({
               ok: false,
               headline: 'Already Checked In',
@@ -74,9 +103,10 @@ export function CheckinScannerClient({
                 : t
             )
           );
+          playDoorTone(true);
           setFeedback({
             ok: true,
-            headline: 'Checked In',
+            headline: 'Access Granted',
             detail: `${match.attendee_name} · ${match.tier_name}`,
             code,
           });
@@ -92,6 +122,7 @@ export function CheckinScannerClient({
         const data = await res.json();
 
         if (!res.ok) {
+          playDoorTone(false);
           setFeedback({
             ok: false,
             headline: data.status === 'already_checked_in' ? 'Already Checked In' : 'Invalid Ticket',
@@ -108,18 +139,20 @@ export function CheckinScannerClient({
               : t
           )
         );
+        playDoorTone(true);
         setFeedback({
           ok: true,
-          headline: 'Checked In',
+          headline: 'Access Granted',
           detail: `${data.attendeeName} · ${data.tierName}`,
           code,
         });
         setCodeInput('');
       } finally {
+        checkingRef.current = false;
         setChecking(false);
       }
     },
-    [checking, eventId, isDemo, tickets]
+    [eventId, isDemo, tickets]
   );
 
   const stopCamera = useCallback(() => {
@@ -138,49 +171,49 @@ export function CheckinScannerClient({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 720 }, height: { ideal: 720 } },
       });
       streamRef.current = stream;
       setCameraActive(true);
     } catch {
-      setCameraError('Camera access denied. Use manual code entry below.');
+      setCameraError('Camera permission denied. Allow camera access or enter codes manually below.');
     }
   };
 
+  // Universal jsQR frame scanner (works on iOS Safari, Android Chrome, and Desktop)
   useEffect(() => {
     if (!cameraActive || !videoRef.current || !streamRef.current) return;
     const videoEl = videoRef.current;
     videoEl.srcObject = streamRef.current;
     videoEl.play().catch(() => {});
 
-    type BarcodeDetectorCtor = new (opts: { formats: string[] }) => {
-      detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
-    };
-    const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
-      .BarcodeDetector;
+    const interval = window.setInterval(() => {
+      if (!videoEl || !canvasRef.current || videoEl.readyState < 2) return;
+      const width = videoEl.videoWidth;
+      const height = videoEl.videoHeight;
+      if (!width || !height) return;
 
-    if (!Detector) {
-      setCameraError('Camera active. Enter code manually or tap a guest below.');
-      return;
-    }
-
-    const detector = new Detector({ formats: ['qr_code'] });
-    const interval = window.setInterval(async () => {
-      if (!videoEl || videoEl.readyState < 2) return;
-      try {
-        const codes = await detector.detect(videoEl);
-        const value = codes[0]?.rawValue;
-        if (value && value !== lastScannedRef.current) {
-          lastScannedRef.current = value;
-          await verifyTicketCode(value);
-          setTimeout(() => {
-            lastScannedRef.current = '';
-          }, 2500);
-        }
-      } catch {
-        // Ignore single frame misses
+      const canvas = canvasRef.current;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
       }
-    }, 500);
+
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+
+      ctx.drawImage(videoEl, 0, 0, width, height);
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const qr = jsQR(imageData.data, width, height, { inversionAttempts: 'dontInvert' });
+
+      if (qr?.data && qr.data !== lastScannedRef.current) {
+        lastScannedRef.current = qr.data;
+        verifyTicketCode(qr.data);
+        window.setTimeout(() => {
+          lastScannedRef.current = '';
+        }, 2600);
+      }
+    }, 220);
 
     return () => window.clearInterval(interval);
   }, [cameraActive, verifyTicketCode]);
@@ -237,7 +270,7 @@ export function CheckinScannerClient({
 
       <section className="lmg-card space-y-4 p-6">
         <div className="flex items-center justify-between">
-          <h2 className="font-sans text-base font-bold text-ink">QR Scanner</h2>
+          <h2 className="font-sans text-base font-bold text-ink">Live QR Camera Scanner</h2>
           <button
             type="button"
             onClick={cameraActive ? stopCamera : startCamera}
@@ -249,12 +282,16 @@ export function CheckinScannerClient({
         </div>
 
         {cameraActive && (
-          <div className="overflow-hidden rounded-xl border-2 border-ink bg-ink">
-            <video ref={videoRef} playsInline muted className="h-60 w-full object-cover" />
+          <div className="relative overflow-hidden rounded-xl border-2 border-ink bg-ink">
+            <video ref={videoRef} playsInline muted className="h-72 w-full object-cover" />
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="h-44 w-44 rounded-2xl border-2 border-white shadow-[0_0_0_999px_rgba(17,17,17,0.35)]" />
+            </div>
           </div>
         )}
+        <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
-        {cameraError && <p className="text-xs text-muted">{cameraError}</p>}
+        {cameraError && <p className="text-xs font-medium text-muted">{cameraError}</p>}
 
         <form
           onSubmit={(e) => {
@@ -267,7 +304,7 @@ export function CheckinScannerClient({
             type="text"
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-            placeholder="Enter code (e.g. LMG-8K4X-92QP)"
+            placeholder="Scan or type ticket code (e.g. LMG-8K4X-92QP)"
             className="flex-1 rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 font-mono text-xs uppercase text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
           />
           <button
@@ -287,39 +324,43 @@ export function CheckinScannerClient({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search guests..."
+            placeholder="Search guests by name, email, or code..."
             className="w-full rounded-xl border-2 border-ink/20 bg-white py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
           />
         </div>
 
         <div className="divide-y divide-ink/10">
-          {filteredTickets.map((t) => {
-            const done = t.status === 'checked_in';
-            return (
-              <div key={t.id} className="flex items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="text-sm font-bold text-ink">{t.attendee_name}</p>
-                  <p className="font-mono text-xs text-muted">
-                    {t.ticket_code} · {t.tier_name}
-                  </p>
-                </div>
+          {filteredTickets.length === 0 ? (
+            <p className="py-6 text-center text-xs text-muted">No matching guests yet.</p>
+          ) : (
+            filteredTickets.map((t) => {
+              const done = t.status === 'checked_in';
+              return (
+                <div key={t.id} className="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-sm font-bold text-ink">{t.attendee_name}</p>
+                    <p className="font-mono text-xs text-muted">
+                      {t.ticket_code} · {t.tier_name}
+                    </p>
+                  </div>
 
-                {done ? (
-                  <span className="rounded-full bg-pinksoft px-3 py-1 text-xs font-semibold text-ink">
-                    Checked In
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => verifyTicketCode(t.ticket_code)}
-                    className="rounded-full border-2 border-ink bg-pinkbg px-3.5 py-1 text-xs font-semibold text-white hover:bg-ink"
-                  >
-                    Check In
-                  </button>
-                )}
-              </div>
-            );
-          })}
+                  {done ? (
+                    <span className="rounded-full bg-pinksoft px-3 py-1 text-xs font-semibold text-ink">
+                      Checked In
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => verifyTicketCode(t.ticket_code)}
+                      className="rounded-full border-2 border-ink bg-pinkbg px-3.5 py-1 text-xs font-semibold text-white hover:bg-ink"
+                    >
+                      Check In
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </section>
     </main>

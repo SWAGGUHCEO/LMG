@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createServerSupabase } from '@/lib/supabase/server';
-import { slugifyEventTitle } from '@/lib/qrcode';
+import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
+import { slugifyEventTitle } from '@/lib/format';
 
 const tierSchema = z.object({
   id: z.string().uuid().optional(),
@@ -20,7 +20,8 @@ const createEventSchema = z.object({
   doors_time: z.string().max(40).nullable().optional(),
   venue_name: z.string().min(1).max(160),
   city: z.string().min(1).max(100),
-  country: z.string().min(1).max(100).default('International'),
+  country: z.string().min(1).max(100).default('Germany'),
+  currency: z.enum(['EUR', 'USD', 'GBP']).default('EUR'),
   cover_image_url: z.string().url().nullable().optional(),
   tiers: z.array(tierSchema).min(1).max(10),
 });
@@ -28,7 +29,7 @@ const createEventSchema = z.object({
 export async function GET() {
   const supabase = await createServerSupabase();
   if (!supabase) {
-    return NextResponse.json({ events: [], demo: true });
+    return NextResponse.json({ events: [] });
   }
 
   const { data, error } = await supabase
@@ -67,6 +68,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const admin = createAdminSupabase();
+    if (admin) {
+      await admin.from('profiles').upsert(
+        {
+          id: user.id,
+          email: user.email || '',
+          full_name:
+            (user.user_metadata?.full_name as string) ||
+            (user.user_metadata?.name as string) ||
+            '',
+          role:
+            user.email?.toLowerCase() === 'contact@lemonmusicgroup.com'
+              ? 'admin'
+              : 'organizer',
+        },
+        { onConflict: 'id', ignoreDuplicates: true }
+      );
+    }
+
     const slug = slugifyEventTitle(parsed.data.title);
 
     const { data: eventRow, error: eventErr } = await supabase
@@ -82,6 +102,7 @@ export async function POST(request: Request) {
         venue_name: parsed.data.venue_name,
         city: parsed.data.city,
         country: parsed.data.country,
+        currency: parsed.data.currency,
         cover_image_url: parsed.data.cover_image_url ?? null,
         status: 'published',
       })

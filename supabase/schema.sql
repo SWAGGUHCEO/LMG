@@ -28,11 +28,15 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, full_name)
+  insert into public.profiles (id, email, full_name, role)
   values (
     new.id,
     coalesce(new.email, ''),
-    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', '')
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', ''),
+    case
+      when lower(coalesce(new.email, '')) = 'contact@lemonmusicgroup.com' then 'admin'
+      else 'organizer'
+    end
   )
   on conflict (id) do nothing;
   return new;
@@ -43,6 +47,23 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Backfill profiles for any auth.users created before this schema was applied
+insert into public.profiles (id, email, full_name, role)
+select
+  u.id,
+  coalesce(u.email, ''),
+  coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name', ''),
+  case
+    when lower(coalesce(u.email, '')) = 'contact@lemonmusicgroup.com' then 'admin'
+    else 'organizer'
+  end
+from auth.users u
+on conflict (id) do update
+set role = case
+  when lower(excluded.email) = 'contact@lemonmusicgroup.com' then 'admin'
+  else public.profiles.role
+end;
 
 -- ----------------------------------------------------------------------------
 -- 2. STUDIO INQUIRIES (High-Ticket Creative Direction / Brand Psychology)
@@ -81,7 +102,7 @@ create table if not exists public.events (
   city text not null,
   country text not null default 'International',
   cover_image_url text,
-  currency text not null default 'USD',
+  currency text not null default 'EUR',
   status text not null default 'published' check (status in ('draft', 'published', 'sold_out', 'archived')),
   featured boolean not null default false,
   created_at timestamptz not null default now(),
@@ -143,7 +164,7 @@ create table if not exists public.orders (
   subtotal_cents integer not null default 0,
   platform_fee_cents integer not null default 0,
   total_cents integer not null default 0,
-  currency text not null default 'USD',
+  currency text not null default 'EUR',
   status text not null default 'pending' check (status in ('pending', 'paid', 'refunded', 'failed')),
   created_at timestamptz not null default now()
 );
@@ -227,6 +248,22 @@ drop policy if exists "Admins read studio inquiries" on public.studio_inquiries;
 create policy "Admins read studio inquiries"
   on public.studio_inquiries for select
   using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'admin'
+    )
+  );
+
+drop policy if exists "Admins update studio inquiries" on public.studio_inquiries;
+create policy "Admins update studio inquiries"
+  on public.studio_inquiries for update
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'admin'
+    )
+  )
+  with check (
     exists (
       select 1 from public.profiles p
       where p.id = auth.uid() and p.role = 'admin'

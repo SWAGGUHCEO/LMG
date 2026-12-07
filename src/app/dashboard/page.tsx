@@ -1,11 +1,17 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { DEMO_EVENTS, DEMO_TICKETS } from '@/lib/demo-data';
-import { createServerSupabase, isServerSupabaseConfigured } from '@/lib/supabase/server';
-import type { EventDrop, Profile, TicketRecord } from '@/lib/types';
+import {
+  createAdminSupabase,
+  createServerSupabase,
+  isServerSupabaseConfigured,
+} from '@/lib/supabase/server';
+import type { EventDrop, Profile, StudioInquiryRecord, TicketRecord } from '@/lib/types';
 import { OrganizerDashboardClient } from '@/components/dashboard/OrganizerDashboardClient';
 
 export const dynamic = 'force-dynamic';
+
+const OWNER_EMAIL = 'contact@lemonmusicgroup.com';
 
 export default async function DashboardPage() {
   if (!isServerSupabaseConfigured()) {
@@ -13,7 +19,7 @@ export default async function DashboardPage() {
       id: 'demo-org',
       email: 'organizer@lemonmusicgroup.com',
       full_name: 'Lemon Live Organizer (Demo)',
-      role: 'organizer',
+      role: 'admin',
       stripe_account_id: null,
       stripe_onboarding_complete: false,
       zero_fee_tickets_remaining: 25,
@@ -25,6 +31,8 @@ export default async function DashboardPage() {
           profile={demoProfile}
           initialEvents={DEMO_EVENTS}
           initialTickets={DEMO_TICKETS}
+          initialInquiries={[]}
+          isAdmin
           isDemo
         />
       </Suspense>
@@ -32,16 +40,14 @@ export default async function DashboardPage() {
   }
 
   const supabase = await createServerSupabase();
-  if (!supabase) {
-    redirect('/auth');
-  }
+  if (!supabase) redirect('/auth');
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/auth');
+    redirect('/auth?next=/dashboard');
   }
 
   const { data: profileRow } = await supabase
@@ -59,6 +65,9 @@ export default async function DashboardPage() {
     stripe_onboarding_complete: false,
     zero_fee_tickets_remaining: 0,
   };
+
+  const isAdmin =
+    profile.role === 'admin' || user.email?.toLowerCase() === OWNER_EMAIL;
 
   const { data: eventRows } = await supabase
     .from('events')
@@ -79,7 +88,7 @@ export default async function DashboardPage() {
       .select('*, events(title), ticket_tiers(name)')
       .in('event_id', eventIds)
       .order('created_at', { ascending: false })
-      .limit(100);
+      .limit(150);
 
     tickets = ((ticketRows as Record<string, unknown>[]) || []).map((row) => ({
       id: String(row.id),
@@ -97,12 +106,27 @@ export default async function DashboardPage() {
     }));
   }
 
+  let inquiries: StudioInquiryRecord[] = [];
+  if (isAdmin) {
+    const admin = createAdminSupabase();
+    if (admin) {
+      const { data: inqRows } = await admin
+        .from('studio_inquiries')
+        .select('id, name, email, identity_type, bottleneck, message, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      inquiries = (inqRows as StudioInquiryRecord[]) || [];
+    }
+  }
+
   return (
     <Suspense fallback={<div className="p-10 font-mono text-xs text-white">Loading dashboard...</div>}>
       <OrganizerDashboardClient
         profile={profile}
         initialEvents={events}
         initialTickets={tickets}
+        initialInquiries={inquiries}
+        isAdmin={isAdmin}
         isDemo={false}
       />
     </Suspense>

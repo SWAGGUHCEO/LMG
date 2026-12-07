@@ -1,11 +1,5 @@
 export type AppMode = 'studio' | 'live';
 
-export type ExplorationMilestone =
-  | 'mode_switch'
-  | 'case_file'
-  | 'brand_diagnostic'
-  | 'ticket_preview';
-
 export interface Profile {
   id: string;
   email: string;
@@ -14,6 +8,17 @@ export interface Profile {
   stripe_account_id: string | null;
   stripe_onboarding_complete: boolean;
   zero_fee_tickets_remaining: number;
+}
+
+export interface StudioInquiryRecord {
+  id: string;
+  name: string;
+  email: string;
+  identity_type: string;
+  bottleneck: string;
+  message: string;
+  status: 'new' | 'reviewing' | 'accepted' | 'archived';
+  created_at: string;
 }
 
 export interface TicketTier {

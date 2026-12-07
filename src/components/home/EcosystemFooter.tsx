@@ -18,6 +18,9 @@ export function EcosystemFooter() {
             Skopepact
           </a>
           <span className="text-muted">V3ctR</span>
+          <Link href="/dashboard" className="transition-colors hover:text-pinkbg">
+            Dashboard
+          </Link>
           <Link href="/terms" className="transition-colors hover:text-pinkbg">
             Terms
           </Link>

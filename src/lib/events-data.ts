@@ -2,6 +2,28 @@ import { DEMO_EVENTS, DEMO_TICKETS } from './demo-data';
 import { createAdminSupabase, createServerSupabase, isServerSupabaseConfigured } from './supabase/server';
 import type { EventDrop, TicketRecord } from './types';
 
+function mapTicketRow(row: Record<string, unknown>): TicketRecord {
+  const ev = row.events as Record<string, string> | null;
+  const tier = row.ticket_tiers as Record<string, string> | null;
+  return {
+    id: String(row.id),
+    order_id: String(row.order_id),
+    event_id: String(row.event_id),
+    tier_id: String(row.tier_id),
+    ticket_code: String(row.ticket_code),
+    attendee_name: String(row.attendee_name),
+    attendee_email: String(row.attendee_email),
+    status: row.status as TicketRecord['status'],
+    checked_in_at: (row.checked_in_at as string) || null,
+    created_at: String(row.created_at),
+    tier_name: tier?.name || 'General Pass',
+    event_title: ev?.title || 'Lemon Event',
+    event_date: ev?.event_date || new Date().toISOString(),
+    venue_name: ev?.venue_name || 'TBA',
+    city: ev?.city || 'International',
+  };
+}
+
 export async function getPublishedEvents(): Promise<{
   events: EventDrop[];
   isDemo: boolean;
@@ -12,7 +34,7 @@ export async function getPublishedEvents(): Promise<{
 
   try {
     const supabase = await createServerSupabase();
-    if (!supabase) return { events: DEMO_EVENTS, isDemo: true };
+    if (!supabase) return { events: [], isDemo: false };
 
     const { data, error } = await supabase
       .from('events')
@@ -20,18 +42,19 @@ export async function getPublishedEvents(): Promise<{
       .in('status', ['published', 'sold_out'])
       .order('event_date', { ascending: true });
 
-    if (error || !data || data.length === 0) {
-      return { events: DEMO_EVENTS, isDemo: true };
+    if (error) {
+      // If schema is not migrated yet, return empty cleanly rather than crashing
+      return { events: [], isDemo: false };
     }
 
-    const normalized: EventDrop[] = (data as EventDrop[]).map((ev) => ({
+    const normalized: EventDrop[] = ((data as EventDrop[]) || []).map((ev) => ({
       ...ev,
       ticket_tiers: [...(ev.ticket_tiers || [])].sort((a, b) => a.sort_order - b.sort_order),
     }));
 
     return { events: normalized, isDemo: false };
   } catch {
-    return { events: DEMO_EVENTS, isDemo: true };
+    return { events: [], isDemo: false };
   }
 }
 
@@ -63,12 +86,26 @@ export async function getEventBySlug(slug: string): Promise<{
         }
       }
     } catch {
-      // Fall through to demo lookup
+      // Fall through only when unconfigured
     }
+    return { event: null, isDemo: false };
   }
 
   const demoMatch = DEMO_EVENTS.find((ev) => ev.slug === slug) || null;
   return { event: demoMatch, isDemo: true };
+}
+
+export async function getTicketsByOrderId(orderId: string): Promise<TicketRecord[]> {
+  const admin = createAdminSupabase();
+  if (!admin) return [];
+
+  const { data } = await admin
+    .from('tickets')
+    .select('*, events(title, event_date, venue_name, city), ticket_tiers(name)')
+    .eq('order_id', orderId)
+    .order('created_at', { ascending: true });
+
+  return ((data as Record<string, unknown>[]) || []).map(mapTicketRow);
 }
 
 export async function getTicketByCode(code: string): Promise<{
@@ -85,32 +122,16 @@ export async function getTicketByCode(code: string): Promise<{
         .single();
 
       if (data) {
-        const row = data as Record<string, unknown>;
-        const ev = row.events as Record<string, string> | null;
-        const tier = row.ticket_tiers as Record<string, string> | null;
         return {
-          ticket: {
-            id: String(row.id),
-            order_id: String(row.order_id),
-            event_id: String(row.event_id),
-            tier_id: String(row.tier_id),
-            ticket_code: String(row.ticket_code),
-            attendee_name: String(row.attendee_name),
-            attendee_email: String(row.attendee_email),
-            status: row.status as TicketRecord['status'],
-            checked_in_at: (row.checked_in_at as string) || null,
-            created_at: String(row.created_at),
-            tier_name: tier?.name || 'General Pass',
-            event_title: ev?.title || 'Lemon Event Drop',
-            event_date: ev?.event_date || new Date().toISOString(),
-            venue_name: ev?.venue_name || 'TBA',
-            city: ev?.city || 'Global',
-          },
+          ticket: mapTicketRow(data as Record<string, unknown>),
           isDemo: false,
         };
       }
     } catch {
-      // Fall back to demo ticket lookup
+      // Not found
+    }
+    if (isServerSupabaseConfigured()) {
+      return { ticket: null, isDemo: false };
     }
   }
 
@@ -119,7 +140,6 @@ export async function getTicketByCode(code: string): Promise<{
   );
   if (demo) return { ticket: demo, isDemo: true };
 
-  // Support dynamically generated demo checkout ticket codes (LMG-...)
   if (code.toUpperCase().startsWith('LMG-')) {
     const fallbackEvent = DEMO_EVENTS[0];
     return {

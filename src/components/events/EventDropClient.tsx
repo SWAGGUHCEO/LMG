@@ -89,6 +89,14 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
       }
 
       if (data.ticketCode) {
+        if (data.orderId && !data.demo) {
+          router.push(
+            `/tickets/${encodeURIComponent(data.ticketCode)}?order_id=${encodeURIComponent(
+              data.orderId
+            )}`
+          );
+          return;
+        }
         router.push(
           `/tickets/${encodeURIComponent(data.ticketCode)}?name=${encodeURIComponent(
             buyerName.trim()

@@ -19,7 +19,8 @@ const patchEventSchema = z.object({
   doors_time: z.string().max(40).nullable().optional(),
   venue_name: z.string().min(1).max(160),
   city: z.string().min(1).max(100),
-  country: z.string().min(1).max(100).default('International'),
+  country: z.string().min(1).max(100).default('Germany'),
+  currency: z.enum(['EUR', 'USD', 'GBP']).default('EUR'),
   cover_image_url: z.string().url().nullable().optional(),
   tiers: z.array(tierUpdateSchema).min(1).max(10).optional(),
 });
@@ -59,6 +60,7 @@ export async function PATCH(
         venue_name: parsed.data.venue_name,
         city: parsed.data.city,
         country: parsed.data.country,
+        currency: parsed.data.currency,
         cover_image_url: parsed.data.cover_image_url ?? null,
       })
       .eq('id', id)
@@ -116,4 +118,34 @@ export async function PATCH(
   } catch {
     return NextResponse.json({ error: 'Invalid update payload.' }, { status: 400 });
   }
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const supabase = await createServerSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: 'Supabase not configured.' }, { status: 503 });
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  }
+
+  const { error } = await supabase
+    .from('events')
+    .delete()
+    .eq('id', id)
+    .eq('organizer_id', user.id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true });
 }

@@ -13,17 +13,19 @@ import {
   Upload,
   LogOut,
   Edit3,
+  Copy,
+  Mail,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatMoney, slugifyEventTitle } from '@/lib/format';
-import type { EventDrop, Profile, TicketRecord } from '@/lib/types';
+import type { EventDrop, Profile, StudioInquiryRecord, TicketRecord } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
 interface TierDraft {
   id?: string;
   name: string;
   description: string;
-  priceDollars: string;
+  priceAmount: string;
   quantityTotal: string;
 }
 
@@ -31,6 +33,8 @@ interface OrganizerDashboardClientProps {
   profile: Profile;
   initialEvents: EventDrop[];
   initialTickets: TicketRecord[];
+  initialInquiries: StudioInquiryRecord[];
+  isAdmin: boolean;
   isDemo: boolean;
 }
 
@@ -38,21 +42,26 @@ export function OrganizerDashboardClient({
   profile: initialProfile,
   initialEvents,
   initialTickets,
+  initialInquiries,
+  isAdmin,
   isDemo,
 }: OrganizerDashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setMode } = useSystem();
 
+  const [activeTab, setActiveTab] = useState<'events' | 'inquiries'>('events');
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [events, setEvents] = useState<EventDrop[]>(initialEvents);
   const [tickets] = useState<TicketRecord[]>(initialTickets);
+  const [inquiries, setInquiries] = useState<StudioInquiryRecord[]>(initialInquiries);
 
   const [showForm, setShowForm] = useState<boolean>(searchParams.get('create') === '1');
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [connectingStripe, setConnectingStripe] = useState<boolean>(false);
   const [savingEvent, setSavingEvent] = useState<boolean>(false);
   const [uploadingCover, setUploadingCover] = useState<boolean>(false);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const [title, setTitle] = useState(searchParams.get('title') || '');
@@ -63,18 +72,19 @@ export function OrganizerDashboardClient({
   const [venueName, setVenueName] = useState(searchParams.get('venue') || '');
   const [city, setCity] = useState('Berlin');
   const [country, setCountry] = useState('Germany');
+  const [currency, setCurrency] = useState<'EUR' | 'USD' | 'GBP'>('EUR');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [tiers, setTiers] = useState<TierDraft[]>([
     {
       name: 'Early Bird',
       description: 'First release.',
-      priceDollars: searchParams.get('price') || '29',
+      priceAmount: searchParams.get('price') || '25',
       quantityTotal: '60',
     },
     {
       name: 'General Admission',
       description: 'Standard QR entry.',
-      priceDollars: String(Math.max(15, Number(searchParams.get('price') || 29) + 15)),
+      priceAmount: String(Math.max(15, Number(searchParams.get('price') || 25) + 15)),
       quantityTotal: '140',
     },
   ]);
@@ -110,7 +120,15 @@ export function OrganizerDashboardClient({
       sum + ev.ticket_tiers.reduce((tSum, t) => tSum + t.quantity_sold * t.price_cents, 0),
     0
   );
+  const displayCurrency = events[0]?.currency || 'EUR';
   const netPayoutCents = Math.max(0, grossRevenueCents - totalTicketsSold * 100);
+
+  const handleCopyLink = (slug: string) => {
+    const url = `${window.location.origin}/events/${slug}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedSlug(slug);
+    window.setTimeout(() => setCopiedSlug(null), 1800);
+  };
 
   const handleConnectStripe = async () => {
     setConnectingStripe(true);
@@ -130,7 +148,7 @@ export function OrganizerDashboardClient({
           stripe_account_id: 'acct_demo_express_01',
           stripe_onboarding_complete: true,
         }));
-        setStatusMessage('Demo Mode: Stripe Express simulated. Add STRIPE_SECRET_KEY for live payouts.');
+        setStatusMessage('Demo Mode: Stripe Express simulated.');
       }
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Stripe Connect error.');
@@ -176,13 +194,14 @@ export function OrganizerDashboardClient({
     setVenueName(ev.venue_name);
     setCity(ev.city);
     setCountry(ev.country);
+    setCurrency((ev.currency as 'EUR' | 'USD' | 'GBP') || 'EUR');
     setCoverImageUrl(ev.cover_image_url || '');
     setTiers(
       ev.ticket_tiers.map((t) => ({
         id: t.id,
         name: t.name,
         description: t.description || '',
-        priceDollars: String(t.price_cents / 100),
+        priceAmount: String(t.price_cents / 100),
         quantityTotal: String(t.quantity_total),
       }))
     );
@@ -197,10 +216,28 @@ export function OrganizerDashboardClient({
     setDescription('');
     setVenueName('');
     setCoverImageUrl('');
+    setCurrency('EUR');
     setTiers([
-      { name: 'Early Bird', description: 'First release.', priceDollars: '29', quantityTotal: '60' },
-      { name: 'General Admission', description: 'Standard entry.', priceDollars: '45', quantityTotal: '140' },
+      { name: 'Early Bird', description: 'First release.', priceAmount: '25', quantityTotal: '60' },
+      { name: 'General Admission', description: 'Standard entry.', priceAmount: '40', quantityTotal: '140' },
     ]);
+  };
+
+  const handleDeleteEvent = async (eventId: string, eventTitle: string) => {
+    if (!window.confirm(`Delete "${eventTitle}"? This cannot be undone.`)) return;
+    if (isDemo) {
+      setEvents((prev) => prev.filter((e) => e.id !== eventId));
+      return;
+    }
+
+    const res = await fetch(`/api/events/${eventId}`, { method: 'DELETE' });
+    if (res.ok) {
+      setEvents((prev) => prev.filter((e) => e.id !== eventId));
+      setStatusMessage(`Deleted "${eventTitle}".`);
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setStatusMessage(data.error || 'Unable to delete event.');
+    }
   };
 
   const handleSaveEvent = async (e: React.FormEvent) => {
@@ -216,13 +253,14 @@ export function OrganizerDashboardClient({
       doors_time: doorsTime.trim() || null,
       venue_name: venueName.trim(),
       city: city.trim(),
-      country: country.trim() || 'International',
+      country: country.trim() || 'Germany',
+      currency,
       cover_image_url: coverImageUrl.trim() || null,
       tiers: tiers.map((t, idx) => ({
         id: t.id,
         name: t.name.trim() || `Tier ${idx + 1}`,
         description: t.description.trim() || null,
-        price_cents: Math.max(0, Math.round((Number.parseFloat(t.priceDollars) || 0) * 100)),
+        price_cents: Math.max(0, Math.round((Number.parseFloat(t.priceAmount) || 0) * 100)),
         quantity_total: Math.max(1, Number.parseInt(t.quantityTotal, 10) || 50),
         sort_order: idx,
       })),
@@ -230,62 +268,39 @@ export function OrganizerDashboardClient({
 
     try {
       if (isDemo) {
-        if (editingEventId) {
-          setEvents((prev) =>
-            prev.map((ev) =>
-              ev.id === editingEventId
-                ? {
-                    ...ev,
-                    ...payload,
-                    ticket_tiers: payload.tiers.map((t, idx) => ({
-                      id: t.id || `demo-tier-${Date.now()}-${idx}`,
-                      event_id: ev.id,
-                      name: t.name,
-                      description: t.description,
-                      price_cents: t.price_cents,
-                      quantity_total: t.quantity_total,
-                      quantity_sold: ev.ticket_tiers[idx]?.quantity_sold || 0,
-                      sort_order: idx,
-                      is_active: true,
-                    })),
-                  }
-                : ev
-            )
-          );
-          setStatusMessage('Event updated.');
-        } else {
-          const newId = `demo-evt-${Date.now()}`;
-          const newEvent: EventDrop = {
-            id: newId,
-            organizer_id: profile.id,
-            slug: slugifyEventTitle(payload.title),
-            title: payload.title,
-            subtitle: payload.subtitle,
-            description: payload.description,
-            event_date: payload.event_date,
-            doors_time: payload.doors_time,
-            venue_name: payload.venue_name,
-            city: payload.city,
-            country: payload.country,
-            cover_image_url: payload.cover_image_url,
-            currency: 'USD',
-            status: 'published',
-            featured: false,
-            ticket_tiers: payload.tiers.map((t, idx) => ({
-              id: `demo-tier-${Date.now()}-${idx}`,
-              event_id: newId,
-              name: t.name,
-              description: t.description,
-              price_cents: t.price_cents,
-              quantity_total: t.quantity_total,
-              quantity_sold: 0,
-              sort_order: idx,
-              is_active: true,
-            })),
-          };
-          setEvents((prev) => [newEvent, ...prev]);
-          setStatusMessage('Event created.');
-        }
+        const newId = editingEventId || `demo-evt-${Date.now()}`;
+        const built: EventDrop = {
+          id: newId,
+          organizer_id: profile.id,
+          slug: slugifyEventTitle(payload.title),
+          title: payload.title,
+          subtitle: payload.subtitle,
+          description: payload.description,
+          event_date: payload.event_date,
+          doors_time: payload.doors_time,
+          venue_name: payload.venue_name,
+          city: payload.city,
+          country: payload.country,
+          cover_image_url: payload.cover_image_url,
+          currency: payload.currency,
+          status: 'published',
+          featured: false,
+          ticket_tiers: payload.tiers.map((t, idx) => ({
+            id: t.id || `demo-tier-${Date.now()}-${idx}`,
+            event_id: newId,
+            name: t.name,
+            description: t.description,
+            price_cents: t.price_cents,
+            quantity_total: t.quantity_total,
+            quantity_sold: 0,
+            sort_order: idx,
+            is_active: true,
+          })),
+        };
+        setEvents((prev) =>
+          editingEventId ? prev.map((ev) => (ev.id === editingEventId ? built : ev)) : [built, ...prev]
+        );
+        setStatusMessage(editingEventId ? 'Event updated.' : 'Event created.');
         setShowForm(false);
         resetEventForm();
         return;
@@ -307,7 +322,7 @@ export function OrganizerDashboardClient({
         setStatusMessage('Event updated.');
       } else {
         setEvents((prev) => [data.event, ...prev]);
-        setStatusMessage('Event published.');
+        setStatusMessage('Event published live!');
       }
       setShowForm(false);
       resetEventForm();
@@ -316,6 +331,20 @@ export function OrganizerDashboardClient({
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save event.');
     } finally {
       setSavingEvent(false);
+    }
+  };
+
+  const handleUpdateInquiryStatus = async (
+    id: string,
+    status: StudioInquiryRecord['status']
+  ) => {
+    const res = await fetch(`/api/inquiries/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      setInquiries((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
     }
   };
 
@@ -330,32 +359,57 @@ export function OrganizerDashboardClient({
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-sans text-3xl font-bold text-white sm:text-4xl">Event Dashboard</h1>
+          <h1 className="font-sans text-3xl font-bold text-white sm:text-4xl">Dashboard</h1>
           <p className="mt-1 text-sm text-white/90">{profile.email}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              if (showForm) {
-                setShowForm(false);
-                resetEventForm();
-              } else {
-                setShowForm(true);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-5 py-2.5 text-xs font-semibold text-ink shadow-editorial hover:bg-pinksoft"
-          >
-            <Plus className="h-4 w-4" />
-            {showForm ? 'Close' : 'Create Event'}
-          </button>
+          {isAdmin && (
+            <div className="inline-flex rounded-full border-2 border-ink bg-white p-1 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setActiveTab('events')}
+                className={`rounded-full px-3.5 py-1.5 ${
+                  activeTab === 'events' ? 'bg-ink text-white' : 'text-ink'
+                }`}
+              >
+                Events ({events.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('inquiries')}
+                className={`rounded-full px-3.5 py-1.5 ${
+                  activeTab === 'inquiries' ? 'bg-ink text-white' : 'text-ink'
+                }`}
+              >
+                Inquiries ({inquiries.length})
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'events' && (
+            <button
+              type="button"
+              onClick={() => {
+                if (showForm) {
+                  setShowForm(false);
+                  resetEventForm();
+                } else {
+                  setShowForm(true);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-5 py-2.5 text-xs font-semibold text-ink shadow-editorial hover:bg-pinksoft"
+            >
+              <Plus className="h-4 w-4" />
+              {showForm ? 'Close' : 'Create Event'}
+            </button>
+          )}
 
           {!isDemo && (
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/60 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/70 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -368,354 +422,475 @@ export function OrganizerDashboardClient({
         <div className="lmg-card px-4 py-3 text-xs font-semibold text-ink">{statusMessage}</div>
       )}
 
-      {/* Stripe Connect Banner */}
-      <section className="lmg-card flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-pinksoft p-2.5 text-pinkbg">
-            {profile.stripe_onboarding_complete ? (
-              <CheckCircle2 className="h-5 w-5" />
-            ) : (
-              <CreditCard className="h-5 w-5" />
-            )}
-          </div>
-          <div>
-            <p className="font-sans text-sm font-bold text-ink">
-              {profile.stripe_onboarding_complete
-                ? 'Stripe Express Connected'
-                : 'Connect Stripe Express for Payouts'}
-            </p>
-            <p className="text-xs text-muted">
-              Ticket revenue goes directly to your bank account. Keep up to 98%.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={connectingStripe}
-          onClick={handleConnectStripe}
-          className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-ink"
-        >
-          {connectingStripe
-            ? 'Connecting...'
-            : profile.stripe_onboarding_complete
-              ? 'Manage Stripe'
-              : 'Connect Stripe'}
-          <ExternalLink className="h-3.5 w-3.5" />
-        </button>
-      </section>
-
-      {/* Metrics */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="lmg-card p-5">
-          <p className="text-xs font-semibold text-muted">Tickets Sold</p>
-          <p className="mt-2 font-sans text-3xl font-bold text-ink">{totalTicketsSold}</p>
-        </div>
-        <div className="lmg-card p-5">
-          <p className="text-xs font-semibold text-muted">Gross Revenue</p>
-          <p className="mt-2 font-sans text-3xl font-bold text-ink">
-            {formatMoney(grossRevenueCents)}
-          </p>
-        </div>
-        <div className="lmg-card p-5">
-          <p className="text-xs font-semibold text-muted">Net Payout</p>
-          <p className="mt-2 font-sans text-3xl font-bold text-pinkbg">
-            {formatMoney(netPayoutCents)}
-          </p>
-        </div>
-      </section>
-
-      {/* Create / Edit Form */}
-      {showForm && (
-        <section className="lmg-card p-6 sm:p-8">
-          <h2 className="font-sans text-xl font-bold text-ink">
-            {editingEventId ? 'Edit Event' : 'New Event'}
-          </h2>
-
-          <form onSubmit={handleSaveEvent} className="mt-5 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Event title"
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
-              <input
-                type="text"
-                value={subtitle}
-                onChange={(e) => setSubtitle(e.target.value)}
-                placeholder="Short subtitle (optional)"
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
+      {activeTab === 'inquiries' ? (
+        <section className="space-y-4">
+          {inquiries.length === 0 ? (
+            <div className="lmg-card p-10 text-center text-sm text-muted">
+              No studio project inquiries yet.
             </div>
+          ) : (
+            inquiries.map((inq) => (
+              <div key={inq.id} className="lmg-card space-y-3 p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-sans text-lg font-bold text-ink">{inq.name}</h2>
+                      <span className="rounded-full bg-pinksoft px-2.5 py-0.5 text-xs font-semibold text-ink">
+                        {inq.identity_type}
+                      </span>
+                    </div>
+                    <p className="font-mono text-xs text-muted">
+                      {inq.email} · {new Date(inq.created_at).toLocaleDateString('en-US')}
+                    </p>
+                  </div>
 
-            <div className="grid gap-4 sm:grid-cols-4">
-              <input
-                type="date"
-                required
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
-              <input
-                type="text"
-                value={doorsTime}
-                onChange={(e) => setDoorsTime(e.target.value)}
-                placeholder="Doors (e.g. 22:00)"
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
-              <input
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="City"
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
-              <input
-                type="text"
-                required
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder="Country"
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <input
-                type="text"
-                required
-                value={venueName}
-                onChange={(e) => setVenueName(e.target.value)}
-                placeholder="Venue name"
-                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-              />
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={coverImageUrl}
-                  onChange={(e) => setCoverImageUrl(e.target.value)}
-                  placeholder="Cover image URL or upload"
-                  className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-                />
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-ink bg-pinksoft px-3.5 py-2 text-xs font-semibold text-ink">
-                  <Upload className="h-3.5 w-3.5" />
-                  {uploadingCover ? '...' : 'Upload'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleCoverUpload(f);
-                    }}
-                  />
-                </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={inq.status}
+                      onChange={(e) =>
+                        handleUpdateInquiryStatus(
+                          inq.id,
+                          e.target.value as StudioInquiryRecord['status']
+                        )
+                      }
+                      className="rounded-full border-2 border-ink bg-white px-3 py-1 text-xs font-semibold text-ink"
+                    >
+                      <option value="new">New</option>
+                      <option value="reviewing">Reviewing</option>
+                      <option value="accepted">Accepted</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                    <a
+                      href={`mailto:${inq.email}?subject=${encodeURIComponent('Lemon Music Group — Project Inquiry')}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-3.5 py-1 text-xs font-semibold text-white hover:bg-ink"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Reply
+                    </a>
+                  </div>
+                </div>
+                <p className="text-sm leading-relaxed text-ink">{inq.message}</p>
+              </div>
+            ))
+          )}
+        </section>
+      ) : (
+        <>
+          {/* Stripe Connect Banner */}
+          <section className="lmg-card flex flex-wrap items-center justify-between gap-4 p-5">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-pinksoft p-2.5 text-pinkbg">
+                {profile.stripe_onboarding_complete ? (
+                  <CheckCircle2 className="h-5 w-5" />
+                ) : (
+                  <CreditCard className="h-5 w-5" />
+                )}
+              </div>
+              <div>
+                <p className="font-sans text-sm font-bold text-ink">
+                  {profile.stripe_onboarding_complete
+                    ? 'Stripe Express Connected'
+                    : 'Stripe Payouts Ready (Connect Express Optional for External Organizers)'}
+                </p>
+                <p className="text-xs text-muted">
+                  Lemon Music Group Stripe payments are active. External organizers can connect
+                  Stripe Express to receive direct payouts (keep up to 98%).
+                </p>
               </div>
             </div>
 
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Event description"
-              className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-            />
+            <button
+              type="button"
+              disabled={connectingStripe}
+              onClick={handleConnectStripe}
+              className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-ink"
+            >
+              {connectingStripe
+                ? 'Connecting...'
+                : profile.stripe_onboarding_complete
+                  ? 'Stripe Express Dashboard'
+                  : 'Connect Stripe Express'}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </button>
+          </section>
 
-            {/* Ticket Tiers */}
-            <div className="space-y-3 border-t border-ink/10 pt-4">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-ink">Ticket Tiers</p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTiers((prev) => [
-                      ...prev,
-                      { name: `Tier ${prev.length + 1}`, description: '', priceDollars: '55', quantityTotal: '100' },
-                    ])
-                  }
-                  className="text-xs font-semibold text-pinkbg hover:underline"
-                >
-                  + Add Tier
-                </button>
-              </div>
+          {/* Metrics */}
+          <section className="grid gap-4 sm:grid-cols-3">
+            <div className="lmg-card p-5">
+              <p className="text-xs font-semibold text-muted">Tickets Sold</p>
+              <p className="mt-2 font-sans text-3xl font-bold text-ink">{totalTicketsSold}</p>
+            </div>
+            <div className="lmg-card p-5">
+              <p className="text-xs font-semibold text-muted">Gross Revenue</p>
+              <p className="mt-2 font-sans text-3xl font-bold text-ink">
+                {formatMoney(grossRevenueCents, displayCurrency)}
+              </p>
+            </div>
+            <div className="lmg-card p-5">
+              <p className="text-xs font-semibold text-muted">Est. Organizer Payout</p>
+              <p className="mt-2 font-sans text-3xl font-bold text-pinkbg">
+                {formatMoney(netPayoutCents, displayCurrency)}
+              </p>
+            </div>
+          </section>
 
-              {tiers.map((tier, idx) => (
-                <div
-                  key={idx}
-                  className="grid items-center gap-3 rounded-xl bg-pinksoft/50 p-3 sm:grid-cols-12"
-                >
+          {/* Create / Edit Event Form */}
+          {showForm && (
+            <section className="lmg-card p-6 sm:p-8">
+              <h2 className="font-sans text-xl font-bold text-ink">
+                {editingEventId ? 'Edit Event' : 'Create Event'}
+              </h2>
+
+              <form onSubmit={handleSaveEvent} className="mt-5 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <input
                     type="text"
                     required
-                    value={tier.name}
-                    onChange={(e) =>
-                      setTiers((prev) =>
-                        prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
-                      )
-                    }
-                    placeholder="Tier name"
-                    className="rounded-lg border border-ink/20 bg-white px-3 py-2 text-xs text-ink sm:col-span-5"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Event title"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
                   />
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    value={subtitle}
+                    onChange={(e) => setSubtitle(e.target.value)}
+                    placeholder="Short subtitle (optional)"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-5">
+                  <input
+                    type="date"
                     required
-                    value={tier.priceDollars}
-                    onChange={(e) =>
-                      setTiers((prev) =>
-                        prev.map((t, i) => (i === idx ? { ...t, priceDollars: e.target.value } : t))
-                      )
-                    }
-                    placeholder="Price ($)"
-                    className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
                   />
                   <input
-                    type="number"
-                    min="1"
-                    required
-                    value={tier.quantityTotal}
-                    onChange={(e) =>
-                      setTiers((prev) =>
-                        prev.map((t, i) => (i === idx ? { ...t, quantityTotal: e.target.value } : t))
-                      )
-                    }
-                    placeholder="Qty"
-                    className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
+                    type="text"
+                    value={doorsTime}
+                    onChange={(e) => setDoorsTime(e.target.value)}
+                    placeholder="Doors (22:00)"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
                   />
-                  <div className="flex justify-end sm:col-span-1">
-                    {tiers.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1.5 text-muted hover:text-ink"
-                        aria-label="Remove tier"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                  <input
+                    type="text"
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="City"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    placeholder="Country"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as 'EUR' | 'USD' | 'GBP')}
+                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
+                  >
+                    <option value="EUR">EUR (€)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="GBP">GBP (£)</option>
+                  </select>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    required
+                    value={venueName}
+                    onChange={(e) => setVenueName(e.target.value)}
+                    placeholder="Venue name"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={coverImageUrl}
+                      onChange={(e) => setCoverImageUrl(e.target.value)}
+                      placeholder="Cover image URL or upload"
+                      className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-ink bg-pinksoft px-3.5 py-2 text-xs font-semibold text-ink">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploadingCover ? '...' : 'Upload'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleCoverUpload(f);
+                        }}
+                      />
+                    </label>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div className="flex gap-3 pt-2">
-              <button
-                type="submit"
-                disabled={savingEvent}
-                className="rounded-full border-2 border-ink bg-pinkbg px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-60"
-              >
-                {savingEvent ? 'Saving...' : editingEventId ? 'Save Changes' : 'Publish Event'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForm(false);
-                  resetEventForm();
-                }}
-                className="rounded-full border-2 border-ink/20 px-5 py-2.5 text-sm font-semibold text-ink hover:border-ink"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
+                <textarea
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Event description"
+                  className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                />
 
-      {/* Event List */}
-      <section className="grid gap-5 md:grid-cols-2">
-        {events.map((ev) => {
-          const sold = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold, 0);
-          const total = ev.ticket_tiers.reduce((s, t) => s + t.quantity_total, 0);
-          const rev = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold * t.price_cents, 0);
+                <div className="space-y-3 border-t border-ink/10 pt-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-bold text-ink">Ticket Tiers ({currency})</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTiers((prev) => [
+                          ...prev,
+                          {
+                            name: `Tier ${prev.length + 1}`,
+                            description: '',
+                            priceAmount: '45',
+                            quantityTotal: '100',
+                          },
+                        ])
+                      }
+                      className="text-xs font-semibold text-pinkbg hover:underline"
+                    >
+                      + Add Tier
+                    </button>
+                  </div>
 
-          return (
-            <div key={ev.id} className="lmg-card flex flex-col justify-between p-6">
-              <div>
-                <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
-                  {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
-                </span>
-                <h3 className="mt-3 font-sans text-xl font-bold text-ink">{ev.title}</h3>
-                <p className="text-xs text-muted">{ev.venue_name}</p>
-
-                <div className="mt-4 flex gap-6 font-mono text-xs text-ink">
-                  <span>
-                    Sold: <strong>{sold}/{total}</strong>
-                  </span>
-                  <span>
-                    Revenue: <strong className="text-pinkbg">{formatMoney(rev, ev.currency)}</strong>
-                  </span>
+                  {tiers.map((tier, idx) => (
+                    <div
+                      key={idx}
+                      className="grid items-center gap-3 rounded-xl bg-pinksoft/50 p-3 sm:grid-cols-12"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={tier.name}
+                        onChange={(e) =>
+                          setTiers((prev) =>
+                            prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
+                          )
+                        }
+                        placeholder="Tier name"
+                        className="rounded-lg border border-ink/20 bg-white px-3 py-2 text-xs text-ink sm:col-span-5"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        required
+                        value={tier.priceAmount}
+                        onChange={(e) =>
+                          setTiers((prev) =>
+                            prev.map((t, i) =>
+                              i === idx ? { ...t, priceAmount: e.target.value } : t
+                            )
+                          )
+                        }
+                        placeholder={`Price (${currency})`}
+                        className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={tier.quantityTotal}
+                        onChange={(e) =>
+                          setTiers((prev) =>
+                            prev.map((t, i) =>
+                              i === idx ? { ...t, quantityTotal: e.target.value } : t
+                            )
+                          )
+                        }
+                        placeholder="Qty"
+                        className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
+                      />
+                      <div className="flex justify-end sm:col-span-1">
+                        {tiers.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1.5 text-muted hover:text-ink"
+                            aria-label="Remove tier"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
 
-              <div className="mt-5 flex flex-wrap gap-2 border-t border-ink/10 pt-4">
-                <Link
-                  href={`/dashboard/checkin/${ev.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-4 py-2 text-xs font-semibold text-white hover:bg-ink"
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  QR Check-In
-                </Link>
-                <Link
-                  href={`/events/${ev.slug}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-pinksoft"
-                >
-                  View Drop
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => startEditEvent(ev)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-ink/25 px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
-                >
-                  <Edit3 className="h-3 w-3" />
-                  Edit
-                </button>
-              </div>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingEvent}
+                    className="rounded-full border-2 border-ink bg-pinkbg px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-60"
+                  >
+                    {savingEvent ? 'Publishing...' : editingEventId ? 'Save Changes' : 'Publish Event'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForm(false);
+                      resetEventForm();
+                    }}
+                    className="rounded-full border-2 border-ink/20 px-5 py-2.5 text-sm font-semibold text-ink hover:border-ink"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* Event Cards */}
+          {events.length === 0 ? (
+            <div className="lmg-card p-10 text-center">
+              <p className="font-sans text-lg font-bold text-ink">No events published yet.</p>
+              <p className="mt-1 text-sm text-muted">
+                Click &ldquo;Create Event&rdquo; above to launch your first ticket drop.
+              </p>
             </div>
-          );
-        })}
-      </section>
+          ) : (
+            <section className="grid gap-5 md:grid-cols-2">
+              {events.map((ev) => {
+                const sold = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold, 0);
+                const total = ev.ticket_tiers.reduce((s, t) => s + t.quantity_total, 0);
+                const rev = ev.ticket_tiers.reduce(
+                  (s, t) => s + t.quantity_sold * t.price_cents,
+                  0
+                );
 
-      {/* Attendee List */}
-      <section className="lmg-card overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b-2 border-ink bg-pinksoft font-semibold text-ink">
-            <tr>
-              <th className="px-4 py-3">Code</th>
-              <th className="px-4 py-3">Guest</th>
-              <th className="px-4 py-3">Tier</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Pass</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ink/10">
-            {tickets.map((t) => (
-              <tr key={t.id}>
-                <td className="px-4 py-3 font-mono font-bold text-ink">{t.ticket_code}</td>
-                <td className="px-4 py-3">
-                  <span className="block font-semibold text-ink">{t.attendee_name}</span>
-                  <span className="text-[11px] text-muted">{t.attendee_email}</span>
-                </td>
-                <td className="px-4 py-3 text-muted">{t.tier_name}</td>
-                <td className="px-4 py-3">
-                  <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
-                    {t.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <Link href={`/tickets/${t.ticket_code}`} className="font-semibold text-pinkbg hover:underline">
-                    QR Pass
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+                return (
+                  <div key={ev.id} className="lmg-card flex flex-col justify-between p-6">
+                    <div>
+                      <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                        {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
+                      </span>
+                      <h3 className="mt-3 font-sans text-xl font-bold text-ink">{ev.title}</h3>
+                      <p className="text-xs text-muted">{ev.venue_name}</p>
+
+                      <div className="mt-4 flex gap-6 font-mono text-xs text-ink">
+                        <span>
+                          Sold:{' '}
+                          <strong>
+                            {sold}/{total}
+                          </strong>
+                        </span>
+                        <span>
+                          Revenue:{' '}
+                          <strong className="text-pinkbg">{formatMoney(rev, ev.currency)}</strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap gap-2 border-t border-ink/10 pt-4">
+                      <Link
+                        href={`/dashboard/checkin/${ev.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-4 py-2 text-xs font-semibold text-white hover:bg-ink"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        QR Scanner
+                      </Link>
+                      <Link
+                        href={`/events/${ev.slug}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-pinksoft"
+                      >
+                        View
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyLink(ev.slug)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-ink/25 px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {copiedSlug === ev.slug ? 'Copied!' : 'Copy Link'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startEditEvent(ev)}
+                        className="inline-flex items-center gap-1 rounded-full border border-ink/25 px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                      >
+                        <Edit3 className="h-3 w-3" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEvent(ev.id, ev.title)}
+                        className="inline-flex items-center gap-1 rounded-full border border-ink/15 px-3 py-2 text-xs font-semibold text-muted hover:border-ink hover:text-ink"
+                        aria-label="Delete event"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          {/* Attendee Table */}
+          <section className="lmg-card overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b-2 border-ink bg-pinksoft font-semibold text-ink">
+                <tr>
+                  <th className="px-4 py-3">Code</th>
+                  <th className="px-4 py-3">Guest</th>
+                  <th className="px-4 py-3">Event &amp; Tier</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Pass</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink/10">
+                {tickets.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-muted">
+                      No tickets issued yet.
+                    </td>
+                  </tr>
+                ) : (
+                  tickets.map((t) => (
+                    <tr key={t.id}>
+                      <td className="px-4 py-3 font-mono font-bold text-ink">{t.ticket_code}</td>
+                      <td className="px-4 py-3">
+                        <span className="block font-semibold text-ink">{t.attendee_name}</span>
+                        <span className="text-[11px] text-muted">{t.attendee_email}</span>
+                      </td>
+                      <td className="px-4 py-3 text-muted">
+                        <span className="block font-medium text-ink">{t.event_title}</span>
+                        <span>{t.tier_name}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
+                          {t.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={`/tickets/${t.ticket_code}`}
+                          className="font-semibold text-pinkbg hover:underline"
+                        >
+                          QR Pass
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
     </main>
   );
 }
