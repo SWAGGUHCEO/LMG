@@ -2,13 +2,17 @@ import Stripe from 'stripe';
 
 let stripeInstance: Stripe | null = null;
 
+function getRawStripeKey(): string {
+  return (process.env.STRIPE_LIVE_SECRET_KEY || process.env.STRIPE_SECRET_KEY || '').trim();
+}
+
 export function isStripeConfigured(): boolean {
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = getRawStripeKey();
   return Boolean(key && !key.includes('sk_test_...'));
 }
 
 export function getStripeKeyMode(): 'live' | 'test' | 'unconfigured' {
-  const key = process.env.STRIPE_SECRET_KEY?.trim() || '';
+  const key = getRawStripeKey();
   if (!key || key.includes('sk_test_...')) return 'unconfigured';
   if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) return 'live';
   return 'test';
@@ -17,7 +21,7 @@ export function getStripeKeyMode(): 'live' | 'test' | 'unconfigured' {
 export function getStripe(): Stripe | null {
   if (!isStripeConfigured()) return null;
   if (!stripeInstance) {
-    stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+    stripeInstance = new Stripe(getRawStripeKey(), {
       typescript: true,
     });
   }
