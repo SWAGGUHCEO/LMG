@@ -3,16 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { motion } from 'framer-motion';
 import {
   Plus,
   QrCode,
   ExternalLink,
   CreditCard,
   CheckCircle2,
-  Ticket,
-  DollarSign,
-  Users,
   Trash2,
   Upload,
   LogOut,
@@ -46,7 +42,7 @@ export function OrganizerDashboardClient({
 }: OrganizerDashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { setMode, playSound } = useSystem();
+  const { setMode } = useSystem();
 
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [events, setEvents] = useState<EventDrop[]>(initialEvents);
@@ -70,21 +66,21 @@ export function OrganizerDashboardClient({
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [tiers, setTiers] = useState<TierDraft[]>([
     {
-      name: 'Early-Bird Access',
-      description: 'Limited first wave admission.',
+      name: 'Early Bird',
+      description: 'First release.',
       priceDollars: searchParams.get('price') || '29',
       quantityTotal: '60',
     },
     {
       name: 'General Admission',
-      description: 'Standard QR pass.',
+      description: 'Standard QR entry.',
       priceDollars: String(Math.max(15, Number(searchParams.get('price') || 29) + 15)),
       quantityTotal: '140',
     },
   ]);
 
   useEffect(() => {
-    setMode('live', true);
+    setMode('live');
   }, [setMode]);
 
   useEffect(() => {
@@ -98,7 +94,7 @@ export function OrganizerDashboardClient({
               stripe_account_id: data.accountId || prev.stripe_account_id,
               stripe_onboarding_complete: true,
             }));
-            setStatusMessage('Stripe Express connected! Direct ticket payouts are now active.');
+            setStatusMessage('Stripe Express connected. Direct payouts are active.');
           }
         })
         .catch(() => {});
@@ -114,14 +110,11 @@ export function OrganizerDashboardClient({
       sum + ev.ticket_tiers.reduce((tSum, t) => tSum + t.quantity_sold * t.price_cents, 0),
     0
   );
-  const estPlatformFeesCents = totalTicketsSold * 100;
-  const netPayoutCents = Math.max(0, grossRevenueCents - estPlatformFeesCents);
+  const netPayoutCents = Math.max(0, grossRevenueCents - totalTicketsSold * 100);
 
   const handleConnectStripe = async () => {
-    playSound('click');
     setConnectingStripe(true);
     setStatusMessage(null);
-
     try {
       const res = await fetch('/api/stripe/connect', { method: 'POST' });
       const data = await res.json();
@@ -131,16 +124,13 @@ export function OrganizerDashboardClient({
         window.location.href = data.url;
         return;
       }
-
       if (data.demoConnected) {
         setProfile((prev) => ({
           ...prev,
           stripe_account_id: 'acct_demo_express_01',
           stripe_onboarding_complete: true,
         }));
-        setStatusMessage(
-          'Demo Mode: Stripe Express payout account simulated. Add STRIPE_SECRET_KEY in .env.local for live Express onboarding.'
-        );
+        setStatusMessage('Demo Mode: Stripe Express simulated. Add STRIPE_SECRET_KEY for live payouts.');
       }
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Stripe Connect error.');
@@ -153,7 +143,7 @@ export function OrganizerDashboardClient({
     const supabase = createClient();
     if (!supabase || isDemo) {
       setCoverImageUrl(URL.createObjectURL(file));
-      setStatusMessage('Cover image preview loaded locally (connect Supabase Storage to persist).');
+      setStatusMessage('Cover preview loaded locally.');
       return;
     }
 
@@ -168,7 +158,7 @@ export function OrganizerDashboardClient({
 
       const { data: pub } = supabase.storage.from('event-covers').getPublicUrl(path);
       setCoverImageUrl(pub.publicUrl);
-      setStatusMessage('Cover image uploaded to Supabase Storage.');
+      setStatusMessage('Cover image uploaded.');
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Upload failed.');
     } finally {
@@ -177,7 +167,6 @@ export function OrganizerDashboardClient({
   };
 
   const startEditEvent = (ev: EventDrop) => {
-    playSound('click');
     setEditingEventId(ev.id);
     setTitle(ev.title);
     setSubtitle(ev.subtitle || '');
@@ -209,18 +198,8 @@ export function OrganizerDashboardClient({
     setVenueName('');
     setCoverImageUrl('');
     setTiers([
-      {
-        name: 'Early-Bird Access',
-        description: 'Limited wave 01 pass.',
-        priceDollars: '29',
-        quantityTotal: '60',
-      },
-      {
-        name: 'General Admission',
-        description: 'Standard QR entry.',
-        priceDollars: '45',
-        quantityTotal: '140',
-      },
+      { name: 'Early Bird', description: 'First release.', priceDollars: '29', quantityTotal: '60' },
+      { name: 'General Admission', description: 'Standard entry.', priceDollars: '45', quantityTotal: '140' },
     ]);
   };
 
@@ -228,12 +207,11 @@ export function OrganizerDashboardClient({
     e.preventDefault();
     setSavingEvent(true);
     setStatusMessage(null);
-    playSound('switch_live');
 
     const payload = {
       title: title.trim(),
       subtitle: subtitle.trim() || null,
-      description: description.trim() || 'Official Lemon Live Event Drop.',
+      description: description.trim() || 'Official Lemon Music Group Event.',
       event_date: new Date(`${eventDate}T21:00:00.000Z`).toISOString(),
       doors_time: doorsTime.trim() || null,
       venue_name: venueName.trim(),
@@ -274,7 +252,7 @@ export function OrganizerDashboardClient({
                 : ev
             )
           );
-          setStatusMessage('Event updated in Demo Dashboard.');
+          setStatusMessage('Event updated.');
         } else {
           const newId = `demo-evt-${Date.now()}`;
           const newEvent: EventDrop = {
@@ -306,7 +284,7 @@ export function OrganizerDashboardClient({
             })),
           };
           setEvents((prev) => [newEvent, ...prev]);
-          setStatusMessage('Event drop created in Demo Dashboard!');
+          setStatusMessage('Event created.');
         }
         setShowForm(false);
         resetEventForm();
@@ -326,10 +304,10 @@ export function OrganizerDashboardClient({
 
       if (editingEventId) {
         setEvents((prev) => prev.map((ev) => (ev.id === editingEventId ? data.event : ev)));
-        setStatusMessage('Event drop updated live.');
+        setStatusMessage('Event updated.');
       } else {
         setEvents((prev) => [data.event, ...prev]);
-        setStatusMessage('Event drop published live!');
+        setStatusMessage('Event published.');
       }
       setShowForm(false);
       resetEventForm();
@@ -343,39 +321,23 @@ export function OrganizerDashboardClient({
 
   const handleSignOut = async () => {
     const supabase = createClient();
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    if (supabase) await supabase.auth.signOut();
     router.push('/');
     router.refresh();
   };
 
   return (
-    <main className="mx-auto max-w-6xl space-y-8 px-4 pt-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em]">
-            <span className="font-semibold text-cobalt">ORGANIZER HUB</span>
-            {isDemo && (
-              <span className="rounded-full bg-aluminum px-2.5 py-0.5 text-[10px] text-stone">
-                DEMO PREVIEW MODE
-              </span>
-            )}
-          </div>
-          <h1 className="mt-1.5 font-sans text-3xl font-semibold tracking-tight text-ink">
-            Event Drops &amp; Payouts
-          </h1>
-          <p className="mt-1 font-mono text-xs text-stone">
-            Signed in as <span className="font-medium text-ink">{profile.email}</span>
-          </p>
+          <h1 className="font-sans text-3xl font-bold text-white sm:text-4xl">Event Dashboard</h1>
+          <p className="mt-1 text-sm text-white/90">{profile.email}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.96 }}
             onClick={() => {
-              playSound('click');
               if (showForm) {
                 setShowForm(false);
                 resetEventForm();
@@ -383,41 +345,33 @@ export function OrganizerDashboardClient({
                 setShowForm(true);
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-cobalt px-4 py-2.5 text-xs font-medium text-paper shadow-cobalt-key hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-5 py-2.5 text-xs font-semibold text-ink shadow-editorial hover:bg-pinksoft"
           >
             <Plus className="h-4 w-4" />
-            <span>{showForm ? 'Close Builder' : 'New Event Drop'}</span>
-          </motion.button>
+            {showForm ? 'Close' : 'Create Event'}
+          </button>
 
           {!isDemo && (
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 rounded-full border border-groove bg-paper px-3.5 py-2.5 text-xs font-medium text-stone hover:border-ink hover:text-ink"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-white/60 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Sign Out</span>
+              Sign Out
             </button>
           )}
         </div>
       </div>
 
       {statusMessage && (
-        <div className="rounded-2xl border border-cobalt/30 bg-cobalt/5 px-4 py-3 font-mono text-xs text-cobalt">
-          {statusMessage}
-        </div>
+        <div className="lmg-card px-4 py-3 text-xs font-semibold text-ink">{statusMessage}</div>
       )}
 
-      {/* Stripe Connect Express Card */}
-      <section className="te-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
-        <div className="flex items-start gap-3.5">
-          <div
-            className={`rounded-xl border p-2.5 ${
-              profile.stripe_onboarding_complete
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-groove bg-chalk text-stone'
-            }`}
-          >
+      {/* Stripe Connect Banner */}
+      <section className="lmg-card flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex items-start gap-3">
+          <div className="rounded-xl bg-pinksoft p-2.5 text-pinkbg">
             {profile.stripe_onboarding_complete ? (
               <CheckCircle2 className="h-5 w-5" />
             ) : (
@@ -425,252 +379,165 @@ export function OrganizerDashboardClient({
             )}
           </div>
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink">
+            <p className="font-sans text-sm font-bold text-ink">
               {profile.stripe_onboarding_complete
-                ? 'STRIPE EXPRESS PAYOUTS ACTIVE'
-                : 'CONNECT STRIPE EXPRESS PAYOUTS'}
+                ? 'Stripe Express Connected'
+                : 'Connect Stripe Express for Payouts'}
             </p>
-            <p className="mt-1 text-xs text-stone">
-              {profile.stripe_onboarding_complete
-                ? `Connected account ${profile.stripe_account_id}. Ticket sales settle directly to your bank while Lemon collects only $1/ticket.`
-                : 'Complete 1-click Stripe Express onboarding so ticket revenue lands straight in your bank account (keep up to 98%).'}
+            <p className="text-xs text-muted">
+              Ticket revenue goes directly to your bank account. Keep up to 98%.
             </p>
           </div>
         </div>
 
-        <motion.button
+        <button
           type="button"
           disabled={connectingStripe}
-          whileTap={{ scale: 0.96 }}
           onClick={handleConnectStripe}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition-all ${
-            profile.stripe_onboarding_complete
-              ? 'border border-groove bg-chalk text-ink hover:border-ink'
-              : 'bg-ink text-paper hover:bg-signal'
-          }`}
+          className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-ink"
         >
-          <span>
-            {connectingStripe
-              ? 'Connecting...'
-              : profile.stripe_onboarding_complete
-                ? 'Manage Stripe Express'
-                : 'Connect Stripe Express'}
-          </span>
+          {connectingStripe
+            ? 'Connecting...'
+            : profile.stripe_onboarding_complete
+              ? 'Manage Stripe'
+              : 'Connect Stripe'}
           <ExternalLink className="h-3.5 w-3.5" />
-        </motion.button>
+        </button>
       </section>
 
-      {/* Sales KPI Strip */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="te-panel rounded-2xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
-            TICKETS SOLD
-            <Ticket className="h-4 w-4 text-cobalt" />
-          </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-ink">{totalTicketsSold}</p>
-          <p className="mt-1 font-mono text-[11px] text-stone">Across {events.length} drops</p>
+      {/* Metrics */}
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="lmg-card p-5">
+          <p className="text-xs font-semibold text-muted">Tickets Sold</p>
+          <p className="mt-2 font-sans text-3xl font-bold text-ink">{totalTicketsSold}</p>
         </div>
-
-        <div className="te-panel rounded-2xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
-            GROSS SALES
-            <DollarSign className="h-4 w-4 text-signal" />
-          </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-ink">
+        <div className="lmg-card p-5">
+          <p className="text-xs font-semibold text-muted">Gross Revenue</p>
+          <p className="mt-2 font-sans text-3xl font-bold text-ink">
             {formatMoney(grossRevenueCents)}
           </p>
-          <p className="mt-1 font-mono text-[11px] text-stone">Stripe volume</p>
         </div>
-
-        <div className="te-panel rounded-2xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
-            NET PAYOUT
-            <CheckCircle2 className="h-4 w-4 text-cobalt" />
-          </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-cobalt">
+        <div className="lmg-card p-5">
+          <p className="text-xs font-semibold text-muted">Net Payout</p>
+          <p className="mt-2 font-sans text-3xl font-bold text-pinkbg">
             {formatMoney(netPayoutCents)}
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-stone">After $1/ticket Lemon fee</p>
-        </div>
-
-        <div className="te-panel rounded-2xl p-5">
-          <span className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-widest text-stone">
-            RECENT PASSES
-            <Users className="h-4 w-4 text-signal" />
-          </span>
-          <p className="mt-3 font-mono text-3xl font-bold text-ink">{tickets.length}</p>
-          <p className="mt-1 font-mono text-[11px] text-stone">
-            {tickets.filter((t) => t.status === 'checked_in').length} checked in
           </p>
         </div>
       </section>
 
-      {/* Event Builder Form */}
+      {/* Create / Edit Form */}
       {showForm && (
-        <section className="te-panel rounded-3xl p-6 sm:p-8">
-          <h2 className="font-sans text-xl font-semibold text-ink">
-            {editingEventId ? 'Edit Event Drop' : 'Launch New Event Drop'}
+        <section className="lmg-card p-6 sm:p-8">
+          <h2 className="font-sans text-xl font-bold text-ink">
+            {editingEventId ? 'Edit Event' : 'New Event'}
           </h2>
-          <p className="mt-1 text-xs text-stone">
-            Configure your drop details, upload a cover image to Supabase Storage, and set ticket
-            tiers.
-          </p>
 
-          <form onSubmit={handleSaveEvent} className="mt-6 space-y-5">
+          <form onSubmit={handleSaveEvent} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Event Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="FREQUENCY 02 · BERLIN"
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Subtitle / Lineup Tagline
-                </label>
-                <input
-                  type="text"
-                  value={subtitle}
-                  onChange={(e) => setSubtitle(e.target.value)}
-                  placeholder="Warehouse Showcase & Unreleased Live Sets"
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Event Date
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 font-mono text-xs text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Doors Time
-                </label>
-                <input
-                  type="text"
-                  value={doorsTime}
-                  onChange={(e) => setDoorsTime(e.target.value)}
-                  placeholder="22:00 CET"
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 font-mono text-xs text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  City
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Country
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Venue Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={venueName}
-                  onChange={(e) => setVenueName(e.target.value)}
-                  placeholder="Kraftwerk Sub-Hall"
-                  className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                  Cover Image (Supabase Storage)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={coverImageUrl}
-                    onChange={(e) => setCoverImageUrl(e.target.value)}
-                    placeholder="https://... or upload"
-                    className="w-full rounded-xl border border-groove bg-chalk px-3 py-2.5 font-mono text-xs text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
-                  />
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-groove bg-chalk px-3 py-2 font-mono text-xs text-ink hover:border-cobalt hover:text-cobalt">
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>{uploadingCover ? '...' : 'Upload'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleCoverUpload(f);
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-widest text-stone">
-                Event Briefing / Description
-              </label>
-              <textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Sound system specs, dress vibe, secret location unlock timing..."
-                className="w-full rounded-xl border border-groove bg-chalk px-3.5 py-2.5 text-sm text-ink focus:border-cobalt focus:bg-paper focus:outline-none"
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Event title"
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+              />
+              <input
+                type="text"
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="Short subtitle (optional)"
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
               />
             </div>
 
-            <div className="space-y-3 border-t border-groove pt-5">
+            <div className="grid gap-4 sm:grid-cols-4">
+              <input
+                type="date"
+                required
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+              />
+              <input
+                type="text"
+                value={doorsTime}
+                onChange={(e) => setDoorsTime(e.target.value)}
+                placeholder="Doors (e.g. 22:00)"
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="City"
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                placeholder="Country"
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <input
+                type="text"
+                required
+                value={venueName}
+                onChange={(e) => setVenueName(e.target.value)}
+                placeholder="Venue name"
+                className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={coverImageUrl}
+                  onChange={(e) => setCoverImageUrl(e.target.value)}
+                  placeholder="Cover image URL or upload"
+                  className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-ink bg-pinksoft px-3.5 py-2 text-xs font-semibold text-ink">
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadingCover ? '...' : 'Upload'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleCoverUpload(f);
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Event description"
+              className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+            />
+
+            {/* Ticket Tiers */}
+            <div className="space-y-3 border-t border-ink/10 pt-4">
               <div className="flex items-center justify-between">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-ink">
-                  TICKET TIERS
-                </p>
+                <p className="text-sm font-bold text-ink">Ticket Tiers</p>
                 <button
                   type="button"
                   onClick={() =>
                     setTiers((prev) => [
                       ...prev,
-                      {
-                        name: `Wave 0${prev.length + 1}`,
-                        description: '',
-                        priceDollars: '55',
-                        quantityTotal: '100',
-                      },
+                      { name: `Tier ${prev.length + 1}`, description: '', priceDollars: '55', quantityTotal: '100' },
                     ])
                   }
-                  className="font-mono text-xs font-medium uppercase text-cobalt hover:underline"
+                  className="text-xs font-semibold text-pinkbg hover:underline"
                 >
                   + Add Tier
                 </button>
@@ -679,72 +546,55 @@ export function OrganizerDashboardClient({
               {tiers.map((tier, idx) => (
                 <div
                   key={idx}
-                  className="grid items-end gap-3 rounded-2xl border border-groove bg-chalk p-4 sm:grid-cols-12"
+                  className="grid items-center gap-3 rounded-xl bg-pinksoft/50 p-3 sm:grid-cols-12"
                 >
-                  <div className="sm:col-span-4">
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-stone">
-                      Tier Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={tier.name}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
-                        )
-                      }
-                      className="w-full rounded-lg border border-groove bg-paper px-2.5 py-2 text-xs text-ink focus:border-cobalt focus:outline-none"
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-stone">
-                      Price (USD)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      required
-                      value={tier.priceDollars}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((t, i) =>
-                            i === idx ? { ...t, priceDollars: e.target.value } : t
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-groove bg-paper px-2.5 py-2 font-mono text-xs text-ink focus:border-cobalt focus:outline-none"
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <label className="mb-1 block font-mono text-[10px] uppercase text-stone">
-                      Quantity
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      value={tier.quantityTotal}
-                      onChange={(e) =>
-                        setTiers((prev) =>
-                          prev.map((t, i) =>
-                            i === idx ? { ...t, quantityTotal: e.target.value } : t
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-groove bg-paper px-2.5 py-2 font-mono text-xs text-ink focus:border-cobalt focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex justify-end sm:col-span-2">
+                  <input
+                    type="text"
+                    required
+                    value={tier.name}
+                    onChange={(e) =>
+                      setTiers((prev) =>
+                        prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
+                      )
+                    }
+                    placeholder="Tier name"
+                    className="rounded-lg border border-ink/20 bg-white px-3 py-2 text-xs text-ink sm:col-span-5"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={tier.priceDollars}
+                    onChange={(e) =>
+                      setTiers((prev) =>
+                        prev.map((t, i) => (i === idx ? { ...t, priceDollars: e.target.value } : t))
+                      )
+                    }
+                    placeholder="Price ($)"
+                    className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={tier.quantityTotal}
+                    onChange={(e) =>
+                      setTiers((prev) =>
+                        prev.map((t, i) => (i === idx ? { ...t, quantityTotal: e.target.value } : t))
+                      )
+                    }
+                    placeholder="Qty"
+                    className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
+                  />
+                  <div className="flex justify-end sm:col-span-1">
                     {tiers.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="rounded-lg border border-groove bg-paper p-2 text-stone hover:border-red-300 hover:text-red-600"
+                        className="p-1.5 text-muted hover:text-ink"
                         aria-label="Remove tier"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     )}
                   </div>
@@ -752,26 +602,21 @@ export function OrganizerDashboardClient({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <motion.button
+            <div className="flex gap-3 pt-2">
+              <button
                 type="submit"
                 disabled={savingEvent}
-                whileTap={{ scale: 0.97 }}
-                className="rounded-full bg-cobalt px-6 py-3 text-xs font-medium text-paper shadow-cobalt-key hover:brightness-110 disabled:opacity-60"
+                className="rounded-full border-2 border-ink bg-pinkbg px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-60"
               >
-                {savingEvent
-                  ? 'Publishing...'
-                  : editingEventId
-                    ? 'Save Drop Changes'
-                    : 'Publish Live Drop'}
-              </motion.button>
+                {savingEvent ? 'Saving...' : editingEventId ? 'Save Changes' : 'Publish Event'}
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setShowForm(false);
                   resetEventForm();
                 }}
-                className="rounded-full border border-groove px-4 py-3 text-xs font-medium text-stone hover:text-ink"
+                className="rounded-full border-2 border-ink/20 px-5 py-2.5 text-sm font-semibold text-ink hover:border-ink"
               >
                 Cancel
               </button>
@@ -780,152 +625,96 @@ export function OrganizerDashboardClient({
         </section>
       )}
 
-      {/* Your Event Drops */}
-      <section className="space-y-4">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-stone">
-          YOUR EVENT DROPS ({events.length})
-        </h2>
+      {/* Event List */}
+      <section className="grid gap-5 md:grid-cols-2">
+        {events.map((ev) => {
+          const sold = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold, 0);
+          const total = ev.ticket_tiers.reduce((s, t) => s + t.quantity_total, 0);
+          const rev = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold * t.price_cents, 0);
 
-        {events.length === 0 ? (
-          <div className="te-panel rounded-2xl p-10 text-center">
-            <p className="font-sans text-base font-medium text-ink">No event drops published yet.</p>
-            <p className="mt-1 text-xs text-stone">
-              Click &ldquo;New Event Drop&rdquo; above to launch your first ticket drop.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {events.map((ev) => {
-              const sold = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold, 0);
-              const total = ev.ticket_tiers.reduce((s, t) => s + t.quantity_total, 0);
-              const rev = ev.ticket_tiers.reduce((s, t) => s + t.quantity_sold * t.price_cents, 0);
+          return (
+            <div key={ev.id} className="lmg-card flex flex-col justify-between p-6">
+              <div>
+                <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                  {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
+                </span>
+                <h3 className="mt-3 font-sans text-xl font-bold text-ink">{ev.title}</h3>
+                <p className="text-xs text-muted">{ev.venue_name}</p>
 
-              return (
-                <div key={ev.id} className="te-panel flex flex-col justify-between rounded-2xl p-5">
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-cobalt">
-                          {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
-                        </span>
-                        <h3 className="mt-1 font-sans text-lg font-semibold text-ink">
-                          {ev.title}
-                        </h3>
-                        <p className="text-xs text-stone">{ev.venue_name}</p>
-                      </div>
-                      <span className="rounded-full bg-aluminum px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
-                        {ev.status}
-                      </span>
-                    </div>
-
-                    <div className="te-recessed mt-4 grid grid-cols-2 gap-3 rounded-xl p-3 font-mono text-xs">
-                      <div>
-                        <span className="block text-[10px] text-stone">SOLD / CAP</span>
-                        <span className="font-semibold text-ink">
-                          {sold} / {total}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-stone">GROSS REVENUE</span>
-                        <span className="font-semibold text-cobalt">
-                          {formatMoney(rev, ev.currency)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-groove pt-4">
-                    <Link
-                      href={`/dashboard/checkin/${ev.id}`}
-                      onClick={() => playSound('click')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-xs font-medium text-paper transition-colors hover:bg-signal"
-                    >
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>QR Check-In</span>
-                    </Link>
-
-                    <Link
-                      href={`/events/${ev.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-groove bg-chalk px-3.5 py-2 text-xs font-medium text-ink hover:border-cobalt hover:text-cobalt"
-                    >
-                      <span>Public Drop</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => startEditEvent(ev)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-groove bg-chalk px-3.5 py-2 text-xs font-medium text-stone hover:border-ink hover:text-ink"
-                    >
-                      <Edit3 className="h-3 w-3" />
-                      <span>Edit</span>
-                    </button>
-                  </div>
+                <div className="mt-4 flex gap-6 font-mono text-xs text-ink">
+                  <span>
+                    Sold: <strong>{sold}/{total}</strong>
+                  </span>
+                  <span>
+                    Revenue: <strong className="text-pinkbg">{formatMoney(rev, ev.currency)}</strong>
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-2 border-t border-ink/10 pt-4">
+                <Link
+                  href={`/dashboard/checkin/${ev.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-4 py-2 text-xs font-semibold text-white hover:bg-ink"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  QR Check-In
+                </Link>
+                <Link
+                  href={`/events/${ev.slug}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-pinksoft"
+                >
+                  View Drop
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => startEditEvent(ev)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-ink/25 px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  <Edit3 className="h-3 w-3" />
+                  Edit
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </section>
 
-      {/* Attendee Table */}
-      <section className="space-y-4">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-stone">
-          RECENT ATTENDEE PASSES ({tickets.length})
-        </h2>
-
-        <div className="te-panel overflow-x-auto rounded-2xl">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-groove bg-chalk text-[10px] uppercase tracking-widest text-stone">
-              <tr>
-                <th className="px-4 py-3">Ticket Code</th>
-                <th className="px-4 py-3">Attendee</th>
-                <th className="px-4 py-3">Tier</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Pass</th>
+      {/* Attendee List */}
+      <section className="lmg-card overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b-2 border-ink bg-pinksoft font-semibold text-ink">
+            <tr>
+              <th className="px-4 py-3">Code</th>
+              <th className="px-4 py-3">Guest</th>
+              <th className="px-4 py-3">Tier</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Pass</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink/10">
+            {tickets.map((t) => (
+              <tr key={t.id}>
+                <td className="px-4 py-3 font-mono font-bold text-ink">{t.ticket_code}</td>
+                <td className="px-4 py-3">
+                  <span className="block font-semibold text-ink">{t.attendee_name}</span>
+                  <span className="text-[11px] text-muted">{t.attendee_email}</span>
+                </td>
+                <td className="px-4 py-3 text-muted">{t.tier_name}</td>
+                <td className="px-4 py-3">
+                  <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink">
+                    {t.status}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <Link href={`/tickets/${t.ticket_code}`} className="font-semibold text-pinkbg hover:underline">
+                    QR Pass
+                  </Link>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-groove">
-              {tickets.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-stone">
-                    No tickets sold yet. Share your public drop URL to start selling.
-                  </td>
-                </tr>
-              ) : (
-                tickets.map((t) => (
-                  <tr key={t.id} className="hover:bg-chalk/60">
-                    <td className="px-4 py-3 font-semibold text-ink">{t.ticket_code}</td>
-                    <td className="px-4 py-3">
-                      <span className="block font-medium text-ink">{t.attendee_name}</span>
-                      <span className="text-[10px] text-stone">{t.attendee_email}</span>
-                    </td>
-                    <td className="px-4 py-3 text-stone">{t.tier_name}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
-                          t.status === 'checked_in'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-cobalt/10 text-cobalt'
-                        }`}
-                      >
-                        {t.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/tickets/${t.ticket_code}`}
-                        className="font-medium text-cobalt hover:underline"
-                      >
-                        View QR →
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </section>
     </main>
   );

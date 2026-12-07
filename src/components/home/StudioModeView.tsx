@@ -1,107 +1,93 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowUpRight, Play } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useSystem } from '@/components/providers/SystemProvider';
-import { CaseFiles } from './CaseFiles';
-import { BrandDiagnosticMachine } from './BrandDiagnosticMachine';
-import { PsychologyTerminal } from './PsychologyTerminal';
+
+const STUDIO_CARDS = [
+  {
+    num: '01',
+    title: 'Creative Direction',
+    description:
+      'Visual identity, art direction, and cohesive brand worlds designed to stand apart.',
+  },
+  {
+    num: '02',
+    title: 'Executive Production',
+    description:
+      'Audio direction, music curation, and hands-on project leadership from concept to release.',
+  },
+  {
+    num: '03',
+    title: 'Brand Psychology',
+    description:
+      'Sharp audience positioning and clear messaging built to turn attention into demand.',
+  },
+];
 
 export function StudioModeView() {
-  const { openInquiryModal, playSound } = useSystem();
+  const { openInquiryModal } = useSystem();
 
   return (
     <motion.div
-      key="studio-mode"
-      initial={{ opacity: 0, y: 10 }}
+      key="studio-view"
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }}
-      className="space-y-16 sm:space-y-20"
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] as const }}
+      className="space-y-16 sm:space-y-24"
     >
-      {/* Airy Luxury Hardware Hero */}
-      <section className="te-panel rounded-3xl px-6 py-12 sm:px-12 sm:py-16 lg:px-16">
-        <div className="max-w-3xl space-y-6">
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.16em] text-stone">
-            <span className="inline-flex items-center gap-2 text-ink">
-              <span className="h-2 w-2 rounded-full bg-signal" />
-              CREATIVE DIRECTION · PRODUCTION · BRAND PSYCHOLOGY
-            </span>
-            <span className="rounded-full bg-aluminum px-2.5 py-0.5 text-[10px] text-stone">
-              2 SLOTS OPEN
-            </span>
-          </div>
+      {/* Hero Section */}
+      <section className="max-w-4xl pt-6 sm:pt-12">
+        <h1 className="font-sans text-4xl font-bold leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-[64px]">
+          Creative Direction. Executive Production. Brand Psychology.
+        </h1>
 
-          <h1 className="font-sans text-4xl font-semibold leading-[1.04] tracking-[-0.03em] text-ink sm:text-6xl">
-            We build <span className="text-signal">cultural gravity.</span>
-          </h1>
+        <p className="mt-6 max-w-2xl text-lg font-medium leading-relaxed text-white/95 sm:text-xl">
+          We build distinct brands, sound, and cultural presence.
+        </p>
 
-          <p className="max-w-xl text-base leading-relaxed text-stone sm:text-lg">
-            Good music and good products get ignored every day. Identity doesn&rsquo;t. Lemon Music
-            Group engineers sound, visual worlds, and behavioral strategy for artists and brands who
-            refuse to blend in.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => openInquiryModal()}
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3.5 text-sm font-medium text-paper transition-colors hover:bg-signal"
-            >
-              <span>Request Studio Inquiry</span>
-              <ArrowUpRight className="h-4 w-4" />
-            </motion.button>
-
-            <a
-              href="https://youtube.com/@ugucccio?si=VwLJ8h-khiq6jD3-"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => playSound('click')}
-              className="inline-flex items-center gap-2 rounded-full border border-groove bg-chalk px-5 py-3.5 text-sm font-medium text-ink transition-colors hover:border-ink"
-            >
-              <Play className="h-3.5 w-3.5 fill-current text-signal" />
-              <span>Uncut Psychology (@ugucccio)</span>
-            </a>
-          </div>
-
-          <div className="grid gap-6 border-t border-groove pt-8 sm:grid-cols-3">
-            <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
-                01 Direct Studio
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-stone">
-                Zero agency layers. Built directly with creative leadership.
-              </p>
-            </div>
-            <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
-                02 Behavioral Craft
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-stone">
-                Rooted in brand psychology so audiences feel the difference in half a second.
-              </p>
-            </div>
-            <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
-                03 48h Review
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-stone">
-                Selective quarterly intake for projects built for permanence.
-              </p>
-            </div>
-          </div>
+        <div className="mt-9">
+          <button
+            type="button"
+            onClick={() => openInquiryModal()}
+            className="inline-flex items-center gap-2.5 rounded-full border-2 border-ink bg-white px-7 py-3.5 text-sm font-semibold text-ink shadow-editorial transition-transform active:translate-y-0.5 hover:bg-pinksoft"
+          >
+            <span>Start a Project</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       </section>
 
-      {/* Interactive Case Files */}
-      <CaseFiles />
+      {/* Main Grid Section: 3 Clean White Cards */}
+      <section aria-label="Studio Services">
+        <div className="grid gap-6 md:grid-cols-3">
+          {STUDIO_CARDS.map((card) => (
+            <button
+              key={card.num}
+              type="button"
+              onClick={() =>
+                openInquiryModal({
+                  message: `Project inquiry — ${card.title}`,
+                })
+              }
+              className="lmg-card lmg-card-interactive flex flex-col justify-between p-7 text-left hover:bg-pinksoft/35"
+            >
+              <div>
+                <span className="inline-block rounded-full bg-pinksoft px-3 py-1 font-mono text-xs font-semibold text-ink">
+                  {`${card.num} / ${card.title}`}
+                </span>
+                <p className="mt-5 text-base leading-relaxed text-ink">{card.description}</p>
+              </div>
 
-      {/* 3-Click Brand Diagnostic Machine */}
-      <BrandDiagnosticMachine />
-
-      {/* Teenage Engineering OP-1 Signal Orange Psychology Button */}
-      <PsychologyTerminal />
+              <span className="mt-8 inline-flex items-center gap-1.5 text-xs font-semibold text-pinkbg">
+                <span>Inquire</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
     </motion.div>
   );
 }
