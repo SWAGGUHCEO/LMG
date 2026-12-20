@@ -27,6 +27,9 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://lemonmusicgroup.com
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  alternates: {
+    canonical: '/',
+  },
   title: {
     default: 'Lemon Music Group — Creative Direction, Production & Event Tickets',
     template: '%s | Lemon Music Group',

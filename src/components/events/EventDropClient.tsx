@@ -3,8 +3,24 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Calendar, MapPin, Minus, Plus, Lock, ShieldCheck } from 'lucide-react';
-import { calculateAgeOnDate, formatAgePolicy, formatMoney } from '@/lib/format';
+import {
+  ArrowLeft,
+  Calendar,
+  MapPin,
+  Minus,
+  Plus,
+  Lock,
+  ShieldCheck,
+  FileCheck2,
+  Scale,
+} from 'lucide-react';
+import {
+  getAgePolicy,
+  getCheckoutLegalNotice,
+  getCountryConfig,
+  getGuardianDocumentTitle,
+} from '@/lib/compliance';
+import { calculateAgeOnDate, formatMoney } from '@/lib/format';
 import type { EventDrop } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -27,6 +43,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
   const [buyerLastName, setBuyerLastName] = useState<string>('');
   const [buyerDob, setBuyerDob] = useState<string>('');
   const [buyerEmail, setBuyerEmail] = useState<string>('');
+  const [isMinorTicket, setIsMinorTicket] = useState<boolean>(false);
   const [idConfirmed, setIdConfirmed] = useState<boolean>(false);
   const [promoInput, setPromoInput] = useState<string>('');
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; percentOff: number } | null>(
@@ -41,9 +58,34 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
     setMode('live');
   }, [setMode]);
 
-  const minAge = typeof event.min_age === 'number' ? event.min_age : 0;
+  const countryConfig = getCountryConfig(event.country_code || event.country);
+  const policy = getAgePolicy(event.country_code, event.age_policy_code, event.min_age);
+  const legalNotice = getCheckoutLegalNotice(
+    event.country_code || event.country,
+    event.refund_policy_summary
+  );
+  const supportsGuardianPass = Boolean(
+    event.guardian_pass_enabled || policy.allowMinorWithGuardian
+  );
+  const guardianDocTitle = getGuardianDocumentTitle(event.country_code);
+
   const ageOnEventDate = buyerDob ? calculateAgeOnDate(buyerDob, event.event_date) : null;
-  const failsAgeCheck = minAge > 0 && ageOnEventDate !== null && ageOnEventDate < minAge;
+  const failsAgeCheck =
+    policy.minAge > 0 && ageOnEventDate !== null && ageOnEventDate < policy.minAge;
+  const isDobUnder18 = ageOnEventDate !== null && ageOnEventDate < 18;
+  const guardianMandatoryForDob =
+    supportsGuardianPass &&
+    policy.guardianMandatoryBelowAge > 0 &&
+    ageOnEventDate !== null &&
+    ageOnEventDate < policy.guardianMandatoryBelowAge;
+
+  useEffect(() => {
+    if (supportsGuardianPass && isDobUnder18) {
+      setIsMinorTicket(true);
+    }
+  }, [supportsGuardianPass, isDobUnder18]);
+
+  const effectiveMinorFlag = supportsGuardianPass && (isMinorTicket || guardianMandatoryForDob);
 
   const selectedTier = availableTiers.find((t) => t.id === selectedTierId) || firstAvailable;
   const tierRemaining = selectedTier
@@ -118,7 +160,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
     }
     if (failsAgeCheck) {
       setError(
-        `This event is ${minAge}+ only. Attendees must be at least ${minAge} years old on the event date.`
+        `Admission policy (${policy.label}): Attendees must be at least ${policy.minAge} years old on the event date.`
       );
       return;
     }
@@ -146,6 +188,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
           buyerDob,
           buyerEmail: buyerEmail.trim(),
           idConfirmed: true,
+          isMinorTicket: effectiveMinorFlag,
           promoCode: appliedPromo?.code || undefined,
         }),
       });
@@ -219,7 +262,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
               {event.city}, {event.country}
             </span>
             <span className="rounded-full bg-ink px-3 py-1 font-mono text-xs font-semibold text-white">
-              {formatAgePolicy(minAge)}
+              {policy.shortBadge}
             </span>
             <span className="rounded-full border border-ink/20 bg-white px-3 py-1 font-mono text-xs font-semibold text-ink">
               Photo ID Required
@@ -234,8 +277,17 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
           </h1>
           {event.subtitle && <p className="mt-2 text-base text-muted">{event.subtitle}</p>}
 
+          {/* Localized Admission & Guardian Compliance Box */}
+          <div className="mt-5 rounded-xl border-2 border-ink/15 bg-pinksoft/45 p-4">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wide text-ink">
+              Admission Rule · {countryConfig.label}
+            </p>
+            <p className="mt-1 text-xs font-semibold text-ink">{policy.label}</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">{policy.description}</p>
+          </div>
+
           {/* Capacity Bar */}
-          <div className="mt-6 rounded-xl bg-pinksoft p-4">
+          <div className="mt-5 rounded-xl bg-pinksoft p-4">
             <div className="flex items-center justify-between font-mono text-xs font-semibold text-ink">
               <span>{fillPercent}% claimed</span>
               <span>{Math.max(0, totalCapacity - totalSold)} tickets left</span>
@@ -277,7 +329,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
 
         {/* Right: Ticket Selector White Card */}
         <div className="lg:col-span-5">
-          <div className="lmg-card sticky top-28 p-6">
+          <div className="lmg-card sticky top-24 p-6">
             <h2 className="font-sans text-xl font-bold text-ink">Select Ticket</h2>
 
             <form onSubmit={handleCheckout} className="mt-5 space-y-4">
@@ -355,8 +407,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
               <div className="rounded-xl border border-ink/20 bg-pinksoft/60 p-3.5">
                 <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-pinkbg" />
-                  Government ID Check at Entry
-                  {minAge > 0 ? ` (${minAge}+ Only)` : ''}
+                  Government ID Check at Entry ({policy.shortBadge})
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted">
                   Enter your exact legal name and date of birth as printed on your official photo ID
@@ -390,7 +441,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-muted">
-                    Date of Birth (for ID{minAge > 0 ? ` & ${minAge}+` : ''} check)
+                    Date of Birth (for ID{policy.minAge > 0 ? ` & ${policy.minAge}+` : ''} check)
                   </label>
                   <input
                     type="date"
@@ -403,9 +454,32 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
 
                 {failsAgeCheck && (
                   <p className="rounded-xl border border-ink bg-pinksoft px-3 py-2 text-xs font-semibold text-ink">
-                    This event is {minAge}+ only. You must be at least {minAge} on the event date to
-                    attend.
+                    This event requires attendees to be at least {policy.minAge} on the event date (
+                    {policy.label}).
                   </p>
+                )}
+
+                {/* Minor / Digital Guardian Pass / Muttizettel Toggle */}
+                {supportsGuardianPass && (
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-ink bg-pinksoft/55 p-3 text-xs text-ink">
+                    <input
+                      type="checkbox"
+                      checked={effectiveMinorFlag}
+                      disabled={guardianMandatoryForDob}
+                      onChange={(e) => setIsMinorTicket(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-pinkbg"
+                    />
+                    <span>
+                      <span className="flex items-center gap-1 font-bold text-ink">
+                        <FileCheck2 className="h-3.5 w-3.5 text-pinkbg" />
+                        Ticket holder is a minor (Digital Guardian Pass / Muttizettel required)
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-muted">
+                        Unlocks the {guardianDocTitle} builder right after checkout to link an{' '}
+                        {policy.adultAge}+ companion ticket and export a print-ready PDF.
+                      </span>
+                    </span>
+                  </label>
                 )}
 
                 <input
@@ -428,7 +502,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                   />
                   <span>
                     I confirm this is my exact government legal name matching my valid photo ID for
-                    door check{minAge > 0 ? `, and I meet the ${minAge}+ minimum age.` : '.'}
+                    door check{policy.minAge > 0 ? `, and I meet the ${policy.minAge}+ admission rule.` : '.'}
                   </span>
                 </label>
               </div>
@@ -468,6 +542,20 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                   )}
                   <span>{formatMoney(subtotalCents, event.currency)}</span>
                 </span>
+              </div>
+
+              {/* Mandatory Region-Aware Legal Notice directly above payment button */}
+              <div className="rounded-xl border border-ink/25 bg-zinc-50 p-3 text-[11px] leading-relaxed text-ink">
+                <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-ink">
+                  <Scale className="h-3.5 w-3.5 shrink-0 text-pinkbg" />
+                  {legalNotice.title}
+                </p>
+                <p className="mt-1 text-muted">{legalNotice.body}</p>
+                {legalNotice.organizerRefundNote && (
+                  <p className="mt-1 font-medium text-ink">
+                    Organizer note: {legalNotice.organizerRefundNote}
+                  </p>
+                )}
               </div>
 
               {error && (

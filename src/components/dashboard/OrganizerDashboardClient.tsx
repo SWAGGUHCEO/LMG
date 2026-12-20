@@ -15,14 +15,19 @@ import {
   Edit3,
   Copy,
   Mail,
+  ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import {
-  formatAgePolicy,
-  formatDobDisplay,
-  formatMoney,
-  slugifyEventTitle,
-} from '@/lib/format';
+  AGE_POLICIES_BY_COUNTRY,
+  COUNTRY_OPTIONS,
+  getAgePolicy,
+  getCountryConfig,
+  getDefaultPolicyForCountry,
+  type EventCountryCode,
+} from '@/lib/compliance';
+import { createClient } from '@/lib/supabase/client';
+import { formatDobDisplay, formatMoney, slugifyEventTitle } from '@/lib/format';
 import type { EventDrop, Profile, StudioInquiryRecord, TicketRecord } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -78,9 +83,12 @@ export function OrganizerDashboardClient({
   const [doorsTime, setDoorsTime] = useState('22:00');
   const [venueName, setVenueName] = useState(searchParams.get('venue') || '');
   const [city, setCity] = useState('Berlin');
+  const [countryCode, setCountryCode] = useState<EventCountryCode>('DE');
   const [country, setCountry] = useState('Germany');
   const [currency, setCurrency] = useState<'EUR' | 'USD' | 'GBP'>('EUR');
-  const [minAge, setMinAge] = useState<number>(18);
+  const [agePolicyCode, setAgePolicyCode] = useState<string>('de_18_only');
+  const [maxMinorsPerAdult, setMaxMinorsPerAdult] = useState<number>(1);
+  const [refundPolicySummary, setRefundPolicySummary] = useState<string>('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [tiers, setTiers] = useState<TierDraft[]>([
     {
@@ -106,18 +114,47 @@ export function OrganizerDashboardClient({
       fetch('/api/stripe/connect/status')
         .then((r) => r.json())
         .then((data) => {
-          if (data.onboardingComplete) {
-            setProfile((prev) => ({
-              ...prev,
-              stripe_account_id: data.accountId || prev.stripe_account_id,
-              stripe_onboarding_complete: true,
-            }));
-            setStatusMessage('Stripe Express connected. Direct payouts are active.');
+          setProfile((prev) => ({
+            ...prev,
+            stripe_account_id: data.accountId || prev.stripe_account_id,
+            stripe_onboarding_complete: Boolean(data.onboardingComplete),
+            stripe_charges_enabled: Boolean(data.chargesEnabled),
+            stripe_payouts_enabled: Boolean(data.payoutsEnabled),
+          }));
+          if (data.onboardingComplete && data.chargesEnabled && data.payoutsEnabled) {
+            setStatusMessage(
+              'Stripe Express verified. Charges and direct payouts are now active.'
+            );
+          } else {
+            setStatusMessage(
+              'Stripe Express onboarding started — finish identity & bank verification to enable paid tickets.'
+            );
           }
         })
         .catch(() => {});
     }
   }, [searchParams, isDemo]);
+
+  const connectFullyActive = Boolean(
+    profile.stripe_account_id &&
+      profile.stripe_charges_enabled &&
+      profile.stripe_payouts_enabled
+  );
+
+  const selectedCountryConfig = getCountryConfig(countryCode);
+  const availableAgePolicies = AGE_POLICIES_BY_COUNTRY[countryCode];
+  const selectedPolicy = getAgePolicy(countryCode, agePolicyCode);
+  const hasPaidDraftTier = tiers.some((t) => (Number.parseFloat(t.priceAmount) || 0) > 0);
+  const blockedByConnectGate = !isAdmin && !isDemo && hasPaidDraftTier && !connectFullyActive;
+
+  const handleCountryCodeChange = (nextCode: EventCountryCode) => {
+    setCountryCode(nextCode);
+    const cfg = getCountryConfig(nextCode);
+    const defaultPolicy = getDefaultPolicyForCountry(nextCode);
+    setCountry(cfg.defaultCountryName);
+    setCurrency(cfg.defaultCurrency);
+    setAgePolicyCode(defaultPolicy.code);
+  };
 
   const totalTicketsSold = events.reduce(
     (sum, ev) => sum + ev.ticket_tiers.reduce((tSum, t) => tSum + t.quantity_sold, 0),
@@ -135,7 +172,9 @@ export function OrganizerDashboardClient({
       ev.ticket_tiers.reduce(
         (tSum, t) =>
           tSum +
-          (t.price_cents > 0 ? t.quantity_sold * Math.min(100, Math.round(t.price_cents * 0.2)) : 0),
+          (t.price_cents > 0
+            ? t.quantity_sold * Math.min(100, Math.round(t.price_cents * 0.2))
+            : 0),
         0
       ),
     0
@@ -166,8 +205,10 @@ export function OrganizerDashboardClient({
           ...prev,
           stripe_account_id: 'acct_demo_express_01',
           stripe_onboarding_complete: true,
+          stripe_charges_enabled: true,
+          stripe_payouts_enabled: true,
         }));
-        setStatusMessage('Demo Mode: Stripe Express simulated.');
+        setStatusMessage('Demo Mode: Stripe Express simulated (Charges & Payouts active).');
       }
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Stripe Connect error.');
@@ -212,9 +253,13 @@ export function OrganizerDashboardClient({
     setDoorsTime(ev.doors_time || '22:00');
     setVenueName(ev.venue_name);
     setCity(ev.city);
+    setCountryCode(ev.country_code || 'DE');
     setCountry(ev.country);
     setCurrency((ev.currency as 'EUR' | 'USD' | 'GBP') || 'EUR');
-    setMinAge(typeof ev.min_age === 'number' ? ev.min_age : 0);
+    const resolvedPolicy = getAgePolicy(ev.country_code, ev.age_policy_code, ev.min_age);
+    setAgePolicyCode(resolvedPolicy.code);
+    setMaxMinorsPerAdult(ev.max_minors_per_adult || 1);
+    setRefundPolicySummary(ev.refund_policy_summary || '');
     setCoverImageUrl(ev.cover_image_url || '');
     setTiers(
       ev.ticket_tiers
@@ -238,11 +283,20 @@ export function OrganizerDashboardClient({
     setDescription('');
     setVenueName('');
     setCoverImageUrl('');
+    setCountryCode('DE');
+    setCountry('Germany');
     setCurrency('EUR');
-    setMinAge(18);
+    setAgePolicyCode('de_18_only');
+    setMaxMinorsPerAdult(1);
+    setRefundPolicySummary('');
     setTiers([
       { name: 'Early Bird', description: 'First release.', priceAmount: '25', quantityTotal: '60' },
-      { name: 'General Admission', description: 'Standard entry.', priceAmount: '40', quantityTotal: '140' },
+      {
+        name: 'General Admission',
+        description: 'Standard entry.',
+        priceAmount: '40',
+        quantityTotal: '140',
+      },
     ]);
   };
 
@@ -265,6 +319,13 @@ export function OrganizerDashboardClient({
 
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (blockedByConnectGate) {
+      setStatusMessage(
+        'Connect and verify Stripe Express (charges & payouts active) before publishing paid events.'
+      );
+      return;
+    }
+
     setSavingEvent(true);
     setStatusMessage(null);
 
@@ -276,9 +337,15 @@ export function OrganizerDashboardClient({
       doors_time: doorsTime.trim() || null,
       venue_name: venueName.trim(),
       city: city.trim(),
-      country: country.trim() || 'Germany',
+      country: country.trim() || selectedCountryConfig.defaultCountryName,
+      country_code: countryCode,
+      age_policy_code: selectedPolicy.code,
+      guardian_pass_enabled: selectedPolicy.allowMinorWithGuardian,
+      max_minors_per_adult: maxMinorsPerAdult,
+      curfew_time: selectedPolicy.curfewTime,
+      refund_policy_summary: refundPolicySummary.trim() || null,
       currency,
-      min_age: Math.max(0, Math.min(99, Number.isFinite(minAge) ? Math.floor(minAge) : 0)),
+      min_age: selectedPolicy.minAge,
       cover_image_url: coverImageUrl.trim() || null,
       tiers: tiers.map((t, idx) => ({
         id: t.id,
@@ -305,6 +372,12 @@ export function OrganizerDashboardClient({
           venue_name: payload.venue_name,
           city: payload.city,
           country: payload.country,
+          country_code: payload.country_code,
+          age_policy_code: payload.age_policy_code,
+          guardian_pass_enabled: payload.guardian_pass_enabled,
+          max_minors_per_adult: payload.max_minors_per_adult,
+          curfew_time: payload.curfew_time,
+          refund_policy_summary: payload.refund_policy_summary,
           cover_image_url: payload.cover_image_url,
           currency: payload.currency,
           min_age: payload.min_age,
@@ -467,11 +540,16 @@ export function OrganizerDashboardClient({
               <div key={inq.id} className="lmg-card space-y-3 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-sans text-lg font-bold text-ink">{inq.name}</h2>
                       <span className="rounded-full bg-pinksoft px-2.5 py-0.5 text-xs font-semibold text-ink">
                         {inq.identity_type}
                       </span>
+                      {inq.bottleneck && (
+                        <span className="rounded-full border border-ink/20 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                          {inq.bottleneck}
+                        </span>
+                      )}
                     </div>
                     <p className="font-mono text-xs text-muted">
                       {inq.email} · {new Date(inq.created_at).toLocaleDateString('en-US')}
@@ -510,11 +588,11 @@ export function OrganizerDashboardClient({
         </section>
       ) : (
         <>
-          {/* Stripe Status / Connect Banner */}
+          {/* Stripe Connect Express Compliance Gate Banner */}
           <section className="lmg-card flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="flex items-start gap-3">
               <div className="rounded-xl bg-pinksoft p-2.5 text-pinkbg">
-                {stripeMode === 'live' && (isAdmin || profile.stripe_onboarding_complete) ? (
+                {stripeMode === 'live' && (isAdmin || connectFullyActive) ? (
                   <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                 ) : (
                   <CreditCard className="h-5 w-5" />
@@ -525,40 +603,56 @@ export function OrganizerDashboardClient({
                   stripeMode === 'live' ? (
                     <>
                       <p className="font-sans text-sm font-bold text-ink">
-                        Live Stripe Active — Direct Payouts Enabled
+                        Live Stripe Active — Platform Admin &amp; Connect Enforced
                       </p>
                       <p className="text-xs text-muted">
-                        Your Lemon Music Group events deposit 100% directly into your live Stripe
-                        account (no extra onboarding needed). External organizers connect via Stripe
-                        Express.
+                        Official Lemon Music Group drops settle directly to your live Stripe
+                        account. Third-party organizers must verify Stripe Express (charges +
+                        payouts enabled) before publishing paid events.
                       </p>
                     </>
                   ) : (
                     <>
                       <p className="font-sans text-sm font-bold text-ink">
-                        Action Needed: Switch Vercel Stripe Key from Sandbox to Live
+                        Stripe Live Keys Status: {stripeMode.toUpperCase()}
                       </p>
                       <p className="text-xs text-muted">
-                        Vercel is currently using a Stripe Sandbox (test) key. Replace{' '}
-                        <code className="font-mono font-semibold">STRIPE_SECRET_KEY</code> and{' '}
-                        <code className="font-mono font-semibold">
-                          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-                        </code>{' '}
-                        in Vercel Production with your live keys (<code className="font-mono">sk_live_...</code>{' '}
-                        / <code className="font-mono">pk_live_...</code>) from Stripe Dashboard.
+                        Configure <code className="font-mono font-semibold">STRIPE_LIVE_SECRET_KEY</code>{' '}
+                        in production for live settlements.
                       </p>
                     </>
                   )
                 ) : (
                   <>
-                    <p className="font-sans text-sm font-bold text-ink">
-                      {profile.stripe_onboarding_complete
-                        ? 'Stripe Express Connected'
-                        : 'Connect Stripe Express for Direct Payouts'}
-                    </p>
-                    <p className="text-xs text-muted">
-                      Receive automatic payouts straight to your bank account (keep up to 98% of
-                      every ticket).
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-sans text-sm font-bold text-ink">
+                        {connectFullyActive
+                          ? 'Stripe Express Active — Paid Events Unlocked'
+                          : 'Stripe Express Required for Paid Events'}
+                      </p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                          profile.stripe_charges_enabled
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-pinksoft text-ink'
+                        }`}
+                      >
+                        Charges: {profile.stripe_charges_enabled ? 'Active' : 'Pending'}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                          profile.stripe_payouts_enabled
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-pinksoft text-ink'
+                        }`}
+                      >
+                        Payouts: {profile.stripe_payouts_enabled ? 'Active' : 'Pending'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted">
+                      Ticket funds settle directly into your bank account in 2–7 days via Stripe
+                      Connect Express (never pooled on the platform). Free (€0) events can publish
+                      anytime.
                     </p>
                   </>
                 )}
@@ -568,25 +662,14 @@ export function OrganizerDashboardClient({
             {isAdmin ? (
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href="https://dashboard.stripe.com/apikeys"
+                  href="https://dashboard.stripe.com/connect/accounts/overview"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-pinksoft"
                 >
-                  Stripe Live Keys
+                  Connect Accounts
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-                {stripeMode !== 'live' && (
-                  <a
-                    href="https://vercel.com/swagguhceo/lmg/settings/environment-variables"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-4 py-2 text-xs font-semibold text-white hover:bg-ink"
-                  >
-                    Open Vercel Env Vars
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                )}
               </div>
             ) : (
               <button
@@ -597,9 +680,9 @@ export function OrganizerDashboardClient({
               >
                 {connectingStripe
                   ? 'Connecting...'
-                  : profile.stripe_onboarding_complete
+                  : connectFullyActive
                     ? 'Stripe Express Dashboard'
-                    : 'Connect Stripe Express'}
+                    : 'Verify Stripe Express'}
                 <ExternalLink className="h-3.5 w-3.5" />
               </button>
             )}
@@ -632,7 +715,7 @@ export function OrganizerDashboardClient({
                 {editingEventId ? 'Edit Event' : 'Create Event'}
               </h2>
 
-              <form onSubmit={handleSaveEvent} className="mt-5 space-y-4">
+              <form onSubmit={handleSaveEvent} className="mt-5 space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <input
                     type="text"
@@ -651,7 +734,112 @@ export function OrganizerDashboardClient({
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-6">
+                {/* Regional Compliance & Age Policy Module */}
+                <div className="rounded-2xl border-2 border-ink bg-pinksoft/55 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 font-sans text-sm font-bold text-ink">
+                      <ShieldCheck className="h-4 w-4 text-pinkbg" />
+                      Country / Region &amp; Age Policy Compliance
+                    </p>
+                    <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-white">
+                      {selectedPolicy.shortBadge}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-4">
+                      <label className="mb-1 block font-mono text-[11px] font-semibold uppercase text-ink">
+                        Event Jurisdiction
+                      </label>
+                      <select
+                        value={countryCode}
+                        onChange={(e) =>
+                          handleCountryCodeChange(e.target.value as EventCountryCode)
+                        }
+                        aria-label="Event jurisdiction"
+                        className="w-full rounded-xl border-2 border-ink/25 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
+                      >
+                        {COUNTRY_OPTIONS.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-6">
+                      <label className="mb-1 block font-mono text-[11px] font-semibold uppercase text-ink">
+                        Age &amp; Admission Policy
+                      </label>
+                      <select
+                        value={selectedPolicy.code}
+                        onChange={(e) => setAgePolicyCode(e.target.value)}
+                        aria-label="Age and admission policy"
+                        className="w-full rounded-xl border-2 border-ink/25 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
+                      >
+                        {availableAgePolicies.map((preset) => (
+                          <option key={preset.code} value={preset.code}>
+                            {preset.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block font-mono text-[11px] font-semibold uppercase text-ink">
+                        Currency
+                      </label>
+                      <select
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value as 'EUR' | 'USD' | 'GBP')}
+                        aria-label="Ticket currency"
+                        className="w-full rounded-xl border-2 border-ink/25 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
+                      >
+                        <option value="EUR">EUR (€)</option>
+                        <option value="USD">USD ($)</option>
+                        <option value="GBP">GBP (£)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <p className="mt-3 text-xs leading-relaxed text-ink">
+                    {selectedPolicy.description}
+                  </p>
+
+                  {selectedPolicy.allowMinorWithGuardian && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/20 bg-white px-3.5 py-2.5">
+                      <div>
+                        <p className="text-xs font-bold text-ink">
+                          {countryCode === 'DE'
+                            ? 'Digital Muttizettel (§ 5 JuSchG) Enabled Automatically'
+                            : `Digital Guardian Pass Enabled (${selectedPolicy.adultAge}+ Companion Linking)`}
+                        </p>
+                        <p className="text-[11px] text-muted">
+                          Buyers can link an adult companion ticket and export a venue-ready
+                          localized PDF without uploading raw ID photos.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="font-mono text-[11px] font-semibold text-ink">
+                          Max minors / adult:
+                        </label>
+                        <select
+                          value={maxMinorsPerAdult}
+                          onChange={(e) =>
+                            setMaxMinorsPerAdult(Number.parseInt(e.target.value, 10) || 1)
+                          }
+                          aria-label="Max minors per adult companion"
+                          className="rounded-lg border-2 border-ink/25 bg-white px-2.5 py-1 font-mono text-xs font-bold text-ink"
+                        >
+                          <option value={1}>1 minor</option>
+                          <option value={2}>2 minors</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-4">
                   <input
                     type="date"
                     required
@@ -679,48 +867,9 @@ export function OrganizerDashboardClient({
                     required
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    placeholder="Country"
+                    placeholder="Country display name"
                     className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
                   />
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as 'EUR' | 'USD' | 'GBP')}
-                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
-                  >
-                    <option value="EUR">EUR (€)</option>
-                    <option value="USD">USD ($)</option>
-                    <option value="GBP">GBP (£)</option>
-                  </select>
-                  <select
-                    value={[0, 14, 16, 18, 21, 25].includes(minAge) ? String(minAge) : 'custom'}
-                    onChange={(e) => {
-                      if (e.target.value === 'custom') {
-                        const val = window.prompt('Enter minimum age (0–99):', String(minAge || 18));
-                        if (val !== null) {
-                          const parsed = Number.parseInt(val, 10);
-                          if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 99) {
-                            setMinAge(parsed);
-                          }
-                        }
-                      } else {
-                        setMinAge(Number.parseInt(e.target.value, 10));
-                      }
-                    }}
-                    aria-label="Minimum age requirement"
-                    className="w-full rounded-xl border-2 border-ink/20 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
-                  >
-                    <option value="0">All Ages</option>
-                    <option value="14">14+ (ID Check)</option>
-                    <option value="16">16+ (ID Check)</option>
-                    <option value="18">18+ (ID Check)</option>
-                    <option value="21">21+ (ID Check)</option>
-                    <option value="25">25+ (ID Check)</option>
-                    <option value="custom">
-                      {![0, 14, 16, 18, 21, 25].includes(minAge)
-                        ? `Custom (${minAge}+)`
-                        : 'Custom Age...'}
-                    </option>
-                  </select>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -756,13 +905,22 @@ export function OrganizerDashboardClient({
                   </div>
                 </div>
 
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Event description"
-                  className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
-                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Event description"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                  <textarea
+                    rows={3}
+                    value={refundPolicySummary}
+                    onChange={(e) => setRefundPolicySummary(e.target.value)}
+                    placeholder="Organizer refund policy note (optional — shown in checkout legal notice)"
+                    className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
+                  />
+                </div>
 
                 <div className="space-y-3 border-t border-ink/10 pt-4">
                   <div className="flex items-center justify-between">
@@ -850,11 +1008,32 @@ export function OrganizerDashboardClient({
                   ))}
                 </div>
 
+                {blockedByConnectGate && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink bg-pinksoft p-4">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
+                      <p className="text-xs font-semibold text-ink">
+                        Paid events require active Stripe Express verification (charges &amp;
+                        payouts enabled). Connect Stripe Express or set all tiers to 0 for a free
+                        event.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleConnectStripe}
+                      disabled={connectingStripe}
+                      className="rounded-full border-2 border-ink bg-ink px-4 py-1.5 text-xs font-semibold text-white hover:bg-pinkbg"
+                    >
+                      Verify Stripe Express
+                    </button>
+                  </div>
+                )}
+
                 <div className="flex gap-3 pt-2">
                   <button
                     type="submit"
-                    disabled={savingEvent}
-                    className="rounded-full border-2 border-ink bg-pinkbg px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-60"
+                    disabled={savingEvent || blockedByConnectGate}
+                    className="rounded-full border-2 border-ink bg-pinkbg px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-50"
                   >
                     {savingEvent ? 'Publishing...' : editingEventId ? 'Save Changes' : 'Publish Event'}
                   </button>
@@ -890,6 +1069,7 @@ export function OrganizerDashboardClient({
                   (s, t) => s + t.quantity_sold * t.price_cents,
                   0
                 );
+                const evPolicy = getAgePolicy(ev.country_code, ev.age_policy_code, ev.min_age);
 
                 return (
                   <div key={ev.id} className="lmg-card flex flex-col justify-between p-6">
@@ -899,8 +1079,13 @@ export function OrganizerDashboardClient({
                           {ev.city} · {new Date(ev.event_date).toLocaleDateString('en-US')}
                         </span>
                         <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white">
-                          {formatAgePolicy(ev.min_age)}
+                          {evPolicy.shortBadge}
                         </span>
+                        {ev.guardian_pass_enabled && (
+                          <span className="rounded-full border border-ink/25 bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                            {ev.country_code === 'DE' ? 'Muttizettel Ready' : 'Guardian Pass'}
+                          </span>
+                        )}
                       </div>
                       <h3 className="mt-3 font-sans text-xl font-bold text-ink">{ev.title}</h3>
                       <p className="text-xs text-muted">{ev.venue_name}</p>
@@ -994,6 +1179,13 @@ export function OrganizerDashboardClient({
                           {t.attendee_email}
                           {t.attendee_dob ? ` · DOB ${formatDobDisplay(t.attendee_dob)}` : ''}
                         </span>
+                        {(t.is_minor_ticket || t.guardian_pass) && (
+                          <span className="mt-1 inline-block rounded-full bg-ink px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                            {t.guardian_pass
+                              ? `U18 · Guardian: ${t.guardian_pass.companion_full_name}`
+                              : 'U18 · Guardian Pending'}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-muted">
                         <span className="block font-medium text-ink">{t.event_title}</span>

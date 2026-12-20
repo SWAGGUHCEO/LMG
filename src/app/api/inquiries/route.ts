@@ -78,6 +78,7 @@ export async function POST(request: Request) {
         name: parsed.data.name,
         email: parsed.data.email,
         identityType: parsed.data.identity_type,
+        engagement: parsed.data.target_scale || parsed.data.bottleneck,
         message: parsed.data.message,
       });
       return NextResponse.json({ ok: true, id: data.id }, { status: 201 });

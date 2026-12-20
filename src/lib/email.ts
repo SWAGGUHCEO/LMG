@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
-import { formatAgePolicy, formatDobDisplay } from './format';
+import { getGuardianDocumentTitle, getTicketComplianceBadge } from './compliance';
+import { calculateAgeOnDate, formatDobDisplay } from './format';
 import { generateQrBuffer } from './qrcode';
 import { generateTicketPdfBuffer } from './ticket-pdf';
 import type { TicketRecord } from './types';
@@ -54,7 +55,6 @@ export async function sendTicketEmail(params: {
       })
     : 'TBA';
   const venueLine = [primary.venue_name, primary.city].filter(Boolean).join(', ');
-  const agePolicy = formatAgePolicy(primary.event_min_age);
 
   const qrItems = await Promise.all(
     params.tickets.map(async (t, idx) => ({
@@ -70,15 +70,32 @@ export async function sendTicketEmail(params: {
   const ticketCardsHtml = qrItems
     .map(({ ticket, cid }, idx) => {
       const passUrl = `${siteUrl}/tickets/${encodeURIComponent(ticket.ticket_code)}`;
+      const guardianUrl = `${siteUrl}/tickets/${encodeURIComponent(ticket.ticket_code)}/guardian-pass`;
       const downloadUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/download`;
       const calendarUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/calendar`;
       const appleUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/wallet/apple`;
       const googleUrl = `${siteUrl}/api/tickets/${encodeURIComponent(ticket.ticket_code)}/wallet/google`;
 
+      const attendeeAge = calculateAgeOnDate(ticket.attendee_dob, ticket.event_date);
+      const compliance = getTicketComplianceBadge({
+        countryCode: ticket.event_country_code,
+        agePolicyCode: ticket.event_age_policy_code,
+        minAge: ticket.event_min_age,
+        curfewTime: ticket.event_curfew_time,
+        isMinorTicket: ticket.is_minor_ticket,
+        requiresGuardianPass: ticket.requires_guardian_pass,
+        attendeeAgeOnEventDate: attendeeAge,
+        guardianPass: ticket.guardian_pass,
+      });
+      const showGuardianLink = Boolean(
+        compliance.isMinor || ticket.event_guardian_pass_enabled || ticket.guardian_pass
+      );
+      const guardianLabel = getGuardianDocumentTitle(ticket.event_country_code);
+
       return `
         <div style="background:#FFFFFF;border:2px solid #111111;border-radius:16px;padding:24px;margin-bottom:20px;">
           <div style="font-size:12px;font-weight:700;color:#FF3B9A;text-transform:uppercase;letter-spacing:0.08em;">
-            ${params.tickets.length > 1 ? `Ticket ${idx + 1} of ${params.tickets.length} · ` : ''}${escapeHtml(ticket.tier_name || 'General Admission')} · ${escapeHtml(agePolicy)}
+            ${params.tickets.length > 1 ? `Ticket ${idx + 1} of ${params.tickets.length} · ` : ''}${escapeHtml(ticket.tier_name || 'General Admission')} · ${escapeHtml(compliance.badge)}
           </div>
           <h2 style="margin:8px 0 4px;font-size:22px;color:#111111;">${escapeHtml(eventTitle)}</h2>
           <p style="margin:0 0 18px;font-size:13px;color:#52525B;">${escapeHtml(formattedDate)} · ${escapeHtml(venueLine || 'TBA')}</p>
@@ -101,6 +118,15 @@ export async function sendTicketEmail(params: {
           <p style="margin:16px 0;font-size:12px;color:#111111;background:#FFE5F2;padding:10px 12px;border-radius:10px;">
             <strong>Government ID Check:</strong> Bring valid official photo ID matching <strong>${escapeHtml(ticket.attendee_name)}</strong> at entry.
           </p>
+
+          ${
+            showGuardianLink
+              ? `<p style="margin:0 0 16px;font-size:12px;color:#FFFFFF;background:#111111;padding:12px 14px;border-radius:10px;">
+                  <strong>${escapeHtml(guardianLabel)}:</strong> ${escapeHtml(compliance.detail)}<br/>
+                  <a href="${guardianUrl}" style="display:inline-block;margin-top:8px;color:#FFE5F2;font-weight:700;text-decoration:underline;">Open Digital Guardian Pass / Muttizettel Builder &rarr;</a>
+                </p>`
+              : ''
+          }
 
           <div style="text-align:center;margin-top:16px;">
             <a href="${downloadUrl}" style="display:inline-block;background:#FF3B9A;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;border:2px solid #111111;margin:4px;">
@@ -230,6 +256,7 @@ export async function sendStudioInquiryAlert(params: {
   name: string;
   email: string;
   identityType: string;
+  engagement?: string;
   message: string;
 }): Promise<void> {
   const provider = getEmailProvider();
@@ -242,13 +269,14 @@ export async function sendStudioInquiryAlert(params: {
       ? `Lemon Music Group <${process.env.SMTP_USER}>`
       : 'Lemon Music Group <tickets@lemonmusicgroup.com>');
 
-  const subject = `New Studio Inquiry: ${params.name} (${params.identityType})`;
+  const subject = `New Studio Inquiry: ${params.name} (${params.engagement || params.identityType})`;
   const html = `
     <div style="font-family:sans-serif;padding:20px;color:#111111;">
       <h2 style="margin:0 0 12px;">New Studio Inquiry</h2>
       <p><strong>Name:</strong> ${escapeHtml(params.name)}</p>
       <p><strong>Email:</strong> ${escapeHtml(params.email)}</p>
       <p><strong>Type:</strong> ${escapeHtml(params.identityType)}</p>
+      ${params.engagement ? `<p><strong>Engagement:</strong> ${escapeHtml(params.engagement)}</p>` : ''}
       <p><strong>Message:</strong><br/>${escapeHtml(params.message).replace(/\n/g, '<br/>')}</p>
       <p style="margin-top:20px;"><a href="https://www.lemonmusicgroup.com/dashboard">Open Admin Dashboard</a></p>
     </div>

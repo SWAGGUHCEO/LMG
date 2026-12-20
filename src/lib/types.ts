@@ -1,3 +1,5 @@
+import type { EventCountryCode } from './compliance';
+
 export type AppMode = 'studio' | 'live';
 
 export interface Profile {
@@ -7,6 +9,8 @@ export interface Profile {
   role: 'user' | 'organizer' | 'admin';
   stripe_account_id: string | null;
   stripe_onboarding_complete: boolean;
+  stripe_charges_enabled: boolean;
+  stripe_payouts_enabled: boolean;
   zero_fee_tickets_remaining: number;
 }
 
@@ -45,6 +49,12 @@ export interface EventDrop {
   venue_name: string;
   city: string;
   country: string;
+  country_code: EventCountryCode;
+  age_policy_code: string;
+  guardian_pass_enabled: boolean;
+  max_minors_per_adult: number;
+  curfew_time: string | null;
+  refund_policy_summary: string | null;
   cover_image_url: string | null;
   currency: string;
   min_age: number;
@@ -53,12 +63,39 @@ export interface EventDrop {
   ticket_tiers: TicketTier[];
 }
 
+export interface GuardianPassRecord {
+  id: string;
+  ticket_id: string;
+  event_id: string;
+  country_code: EventCountryCode;
+  minor_full_name: string;
+  minor_dob: string;
+  minor_address: string;
+  parent_full_name: string;
+  parent_phone: string;
+  parent_email: string | null;
+  parent_address: string;
+  parent_confirmation_token: string | null;
+  parent_confirmed_at: string | null;
+  companion_full_name: string;
+  companion_dob: string;
+  companion_email: string | null;
+  companion_ticket_id: string | null;
+  companion_ticket_code: string | null;
+  companion_ticket_status?: 'valid' | 'checked_in' | 'cancelled' | null;
+  companion_checked_in_at?: string | null;
+  status: 'pending_parent' | 'parent_confirmed' | 'verified_at_door' | 'revoked';
+  created_at: string;
+  updated_at: string;
+}
+
 export interface OrderRecord {
   id: string;
   event_id: string;
   buyer_name: string;
   buyer_email: string;
   buyer_dob?: string | null;
+  is_minor_ticket?: boolean;
   stripe_checkout_session_id: string | null;
   subtotal_cents: number;
   platform_fee_cents: number;
@@ -77,6 +114,8 @@ export interface TicketRecord {
   attendee_name: string;
   attendee_email: string;
   attendee_dob?: string | null;
+  is_minor_ticket?: boolean;
+  requires_guardian_pass?: boolean;
   status: 'valid' | 'checked_in' | 'cancelled';
   checked_in_at: string | null;
   created_at: string;
@@ -84,8 +123,14 @@ export interface TicketRecord {
   event_title?: string;
   event_date?: string;
   event_min_age?: number;
+  event_country_code?: EventCountryCode;
+  event_age_policy_code?: string;
+  event_curfew_time?: string | null;
+  event_guardian_pass_enabled?: boolean;
+  event_max_minors_per_adult?: number;
   venue_name?: string;
   city?: string;
+  guardian_pass?: GuardianPassRecord | null;
 }
 
 export interface InquiryPrefill {

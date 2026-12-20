@@ -5,12 +5,19 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { X, CheckCircle2 } from 'lucide-react';
 import { useSystem } from '@/components/providers/SystemProvider';
 
+const ENGAGEMENT_OPTIONS = [
+  'Signal & Perception Audit (€2,500 fixed)',
+  'Full Creative Direction & Brand Architecture (From €5,000)',
+  'Custom Scope / Retainer',
+] as const;
+
 export function StudioInquiryModal() {
   const { inquiryModalOpen, closeInquiryModal, inquiryPrefill } = useSystem();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [identityType, setIdentityType] = useState('Artist');
+  const [selectedOffer, setSelectedOffer] = useState<string>(ENGAGEMENT_OPTIONS[0]);
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +27,14 @@ export function StudioInquiryModal() {
     if (inquiryModalOpen) {
       setSubmitted(false);
       setError(null);
-      if (inquiryPrefill?.message) setMessage(inquiryPrefill.message);
+      if (inquiryPrefill?.targetScale) {
+        setSelectedOffer(inquiryPrefill.targetScale);
+      }
+      if (inquiryPrefill?.message) {
+        setMessage(inquiryPrefill.message);
+      } else {
+        setMessage('');
+      }
     }
   }, [inquiryModalOpen, inquiryPrefill]);
 
@@ -42,7 +56,8 @@ export function StudioInquiryModal() {
           name: name.trim(),
           email: email.trim(),
           identity_type: identityType,
-          bottleneck: 'Direct Studio Inquiry',
+          bottleneck: inquiryPrefill?.bottleneck || selectedOffer,
+          target_scale: selectedOffer,
           message: message.trim(),
           priority_unlocked: false,
         }),
@@ -76,7 +91,7 @@ export function StudioInquiryModal() {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18 }}
             onClick={(e) => e.stopPropagation()}
-            className="lmg-card relative w-full max-w-md p-6 sm:p-8"
+            className="lmg-card relative max-h-[92vh] w-full max-w-md overflow-y-auto p-6 sm:p-8"
           >
             <button
               type="button"
@@ -92,9 +107,11 @@ export function StudioInquiryModal() {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-pinksoft text-pinkbg">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
-                <h3 className="font-sans text-2xl font-bold text-ink">Message Sent.</h3>
+                <h3 className="font-sans text-2xl font-bold text-ink">Inquiry Received.</h3>
                 <p className="text-sm text-muted">
-                  Thanks, {name}. We will reply to {email} within 48 hours.
+                  Thanks, {name}. We logged your request for{' '}
+                  <strong className="text-ink">{selectedOffer}</strong> and will reply to {email}{' '}
+                  within 48 hours.
                 </p>
                 <button
                   type="button"
@@ -108,10 +125,27 @@ export function StudioInquiryModal() {
               <div>
                 <h3 className="font-sans text-2xl font-bold text-ink">Start a Project</h3>
                 <p className="mt-1 text-sm text-muted">
-                  Tell us what you are building. We reply within 48 hours.
+                  Select an engagement and tell us what you are building. Replies within 48 hours.
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-ink">
+                      Engagement
+                    </label>
+                    <select
+                      value={selectedOffer}
+                      onChange={(e) => setSelectedOffer(e.target.value)}
+                      className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-xs font-semibold text-ink focus:border-pinkbg focus:outline-none"
+                    >
+                      {ENGAGEMENT_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-ink">Name</label>
                     <input
@@ -160,14 +194,14 @@ export function StudioInquiryModal() {
 
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-ink">
-                      Project Details
+                      Project Details &amp; Timeline
                     </label>
                     <textarea
                       rows={3}
                       required
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Briefly describe your project and goals."
+                      placeholder="Share your release/brand links, target launch window, and goals."
                       className="w-full rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
                     />
                   </div>

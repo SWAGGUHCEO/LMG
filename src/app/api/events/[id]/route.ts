@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { getAgePolicy, getCountryConfig } from '@/lib/compliance';
+import { isOwnerAdminEmail } from '@/lib/format';
+import { getStripe } from '@/lib/stripe';
+import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 
 const tierUpdateSchema = z.object({
   id: z.string().uuid().optional(),
@@ -19,9 +22,15 @@ const patchEventSchema = z.object({
   doors_time: z.string().max(40).nullable().optional(),
   venue_name: z.string().min(1).max(160),
   city: z.string().min(1).max(100),
-  country: z.string().min(1).max(100).default('Germany'),
+  country: z.string().min(1).max(100).optional(),
+  country_code: z.enum(['DE', 'AT_CH', 'UK', 'US', 'INTL']).default('DE'),
+  age_policy_code: z.string().min(2).max(80).optional(),
+  guardian_pass_enabled: z.boolean().optional(),
+  max_minors_per_adult: z.number().int().min(1).max(4).default(1),
+  curfew_time: z.string().max(20).nullable().optional(),
+  refund_policy_summary: z.string().max(400).nullable().optional(),
   currency: z.enum(['EUR', 'USD', 'GBP']).default('EUR'),
-  min_age: z.number().int().min(0).max(99).default(0),
+  min_age: z.number().int().min(0).max(99).optional(),
   cover_image_url: z.string().url().nullable().optional(),
   tiers: z.array(tierUpdateSchema).min(1).max(10).optional(),
 });
@@ -50,6 +59,66 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid event fields.' }, { status: 400 });
     }
 
+    const admin = createAdminSupabase();
+    const { data: profile } = await (admin || supabase)
+      .from('profiles')
+      .select(
+        'role, stripe_account_id, stripe_charges_enabled, stripe_payouts_enabled'
+      )
+      .eq('id', user.id)
+      .single();
+
+    const isAdmin = profile?.role === 'admin' || isOwnerAdminEmail(user.email);
+    const hasPaidTier = Boolean(parsed.data.tiers?.some((t) => t.price_cents > 0));
+
+    if (!isAdmin && hasPaidTier) {
+      let chargesEnabled = Boolean(profile?.stripe_charges_enabled);
+      let payoutsEnabled = Boolean(profile?.stripe_payouts_enabled);
+
+      if (profile?.stripe_account_id && (!chargesEnabled || !payoutsEnabled)) {
+        const stripe = getStripe();
+        if (stripe) {
+          try {
+            const acct = await stripe.accounts.retrieve(profile.stripe_account_id);
+            chargesEnabled = Boolean(acct.charges_enabled);
+            payoutsEnabled = Boolean(acct.payouts_enabled);
+            if (admin) {
+              await admin
+                .from('profiles')
+                .update({
+                  stripe_onboarding_complete: Boolean(
+                    acct.details_submitted && chargesEnabled && payoutsEnabled
+                  ),
+                  stripe_charges_enabled: chargesEnabled,
+                  stripe_payouts_enabled: payoutsEnabled,
+                })
+                .eq('id', user.id);
+            }
+          } catch {
+            chargesEnabled = false;
+            payoutsEnabled = false;
+          }
+        }
+      }
+
+      if (!profile?.stripe_account_id || !chargesEnabled || !payoutsEnabled) {
+        return NextResponse.json(
+          {
+            error:
+              'Complete Stripe Express verification (charges & payouts active) before setting paid ticket tiers.',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    const countryConfig = getCountryConfig(parsed.data.country_code);
+    const policy = getAgePolicy(
+      countryConfig.code,
+      parsed.data.age_policy_code,
+      parsed.data.min_age ?? 18
+    );
+
     const { data: updatedEvent, error: updateErr } = await supabase
       .from('events')
       .update({
@@ -60,9 +129,18 @@ export async function PATCH(
         doors_time: parsed.data.doors_time ?? null,
         venue_name: parsed.data.venue_name,
         city: parsed.data.city,
-        country: parsed.data.country,
+        country: parsed.data.country?.trim() || countryConfig.defaultCountryName,
+        country_code: countryConfig.code,
+        age_policy_code: policy.code,
+        guardian_pass_enabled:
+          typeof parsed.data.guardian_pass_enabled === 'boolean'
+            ? parsed.data.guardian_pass_enabled
+            : policy.allowMinorWithGuardian,
+        max_minors_per_adult: parsed.data.max_minors_per_adult,
+        curfew_time: parsed.data.curfew_time ?? policy.curfewTime,
+        refund_policy_summary: parsed.data.refund_policy_summary?.trim() || null,
         currency: parsed.data.currency,
-        min_age: parsed.data.min_age,
+        min_age: policy.minAge,
         cover_image_url: parsed.data.cover_image_url ?? null,
       })
       .eq('id', id)

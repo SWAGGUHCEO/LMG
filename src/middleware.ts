@@ -2,6 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 
 export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname.toLowerCase();
+  if (pathname === '/index.html' || pathname === '/index.htm') {
+    const target = request.nextUrl.clone();
+    target.pathname = '/';
+    return NextResponse.redirect(target, 308);
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const anonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||

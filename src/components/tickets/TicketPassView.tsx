@@ -12,8 +12,10 @@ import {
   Wallet,
   Mail,
   CalendarPlus,
+  FileCheck2,
 } from 'lucide-react';
-import { formatAgePolicy, formatDobDisplay } from '@/lib/format';
+import { getGuardianDocumentTitle, getTicketComplianceBadge } from '@/lib/compliance';
+import { calculateAgeOnDate, formatDobDisplay } from '@/lib/format';
 import type { TicketRecord } from '@/lib/types';
 
 interface PassItem {
@@ -88,22 +90,38 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
             })
           : 'TBA';
         const isCheckedIn = ticket.status === 'checked_in';
+        const attendeeAge = calculateAgeOnDate(ticket.attendee_dob, ticket.event_date);
+        const compliance = getTicketComplianceBadge({
+          countryCode: ticket.event_country_code,
+          agePolicyCode: ticket.event_age_policy_code,
+          minAge: ticket.event_min_age,
+          curfewTime: ticket.event_curfew_time,
+          isMinorTicket: ticket.is_minor_ticket,
+          requiresGuardianPass: ticket.requires_guardian_pass,
+          attendeeAgeOnEventDate: attendeeAge,
+          guardianPass: ticket.guardian_pass,
+        });
+        const showGuardianModule = Boolean(
+          compliance.isMinor ||
+            ticket.event_guardian_pass_enabled ||
+            ticket.guardian_pass
+        );
+        const guardianTitle = getGuardianDocumentTitle(ticket.event_country_code);
+        const isGerman = ticket.event_country_code === 'DE';
 
         return (
           <div key={ticket.id} className="lmg-card overflow-hidden p-6 sm:p-8">
-            <div className="flex items-center justify-between border-b border-ink/10 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-4">
               <span className="inline-flex items-center gap-2 text-xs font-bold text-ink">
                 <CheckCircle2 className="h-4 w-4 text-pinkbg" />
                 {passes.length > 1
                   ? `Ticket ${idx + 1} of ${passes.length} Confirmed`
                   : 'Ticket Confirmed'}
               </span>
-              <div className="flex items-center gap-1.5">
-                {ticket.event_min_age && ticket.event_min_age > 0 ? (
-                  <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
-                    {formatAgePolicy(ticket.event_min_age)}
-                  </span>
-                ) : null}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                  {compliance.shortBadge}
+                </span>
                 <span className="rounded-full bg-pinksoft px-3 py-0.5 font-mono text-[10px] font-bold uppercase text-ink">
                   {isCheckedIn ? 'Checked In' : 'Valid Entry'}
                 </span>
@@ -157,7 +175,51 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
                     DOB: {formatDobDisplay(ticket.attendee_dob)}
                   </p>
                 )}
+                <span className="mt-3 rounded-full border border-ink bg-white px-3 py-1 font-mono text-[10px] font-bold uppercase text-ink">
+                  {compliance.badge}
+                </span>
               </div>
+
+              {/* Digital Guardian Pass / German Muttizettel Module */}
+              {showGuardianModule && (
+                <div className="space-y-3 rounded-2xl border-2 border-ink bg-pinksoft/70 p-4">
+                  <div className="flex items-start gap-2.5">
+                    <FileCheck2 className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
+                    <div>
+                      <p className="font-sans text-sm font-bold text-ink">{guardianTitle}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-ink/90">
+                        {compliance.detail}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/tickets/${encodeURIComponent(ticket.ticket_code)}/guardian-pass`}
+                      className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-pinkbg"
+                    >
+                      <FileCheck2 className="h-3.5 w-3.5" />
+                      {ticket.guardian_pass
+                        ? isGerman
+                          ? 'Edit Muttizettel'
+                          : 'Edit Guardian Pass'
+                        : isGerman
+                          ? 'Create Muttizettel (§ 5 JuSchG)'
+                          : 'Create Guardian Pass'}
+                    </Link>
+
+                    {ticket.guardian_pass && (
+                      <a
+                        href={`/api/tickets/${encodeURIComponent(ticket.ticket_code)}/guardian-pass/pdf`}
+                        className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-pinksoft"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {isGerman ? 'Muttizettel PDF' : 'Guardian Pass PDF'}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center gap-2.5 rounded-xl border border-ink/15 bg-pinksoft/45 px-4 py-3 text-xs font-medium text-ink">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-pinkbg" />

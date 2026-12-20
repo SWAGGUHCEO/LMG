@@ -39,10 +39,16 @@ export async function POST(request: Request) {
     const account = event.data.object as Stripe.Account;
     const admin = createAdminSupabase();
     if (admin && account.id) {
-      const ready = Boolean(account.details_submitted && account.charges_enabled);
+      const chargesEnabled = Boolean(account.charges_enabled);
+      const payoutsEnabled = Boolean(account.payouts_enabled);
+      const ready = Boolean(account.details_submitted && chargesEnabled && payoutsEnabled);
       await admin
         .from('profiles')
-        .update({ stripe_onboarding_complete: ready })
+        .update({
+          stripe_onboarding_complete: ready,
+          stripe_charges_enabled: chargesEnabled,
+          stripe_payouts_enabled: payoutsEnabled,
+        })
         .eq('stripe_account_id', account.id);
     }
   }

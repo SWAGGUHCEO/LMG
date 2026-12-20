@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import jsQR from 'jsqr';
 import {
@@ -11,9 +11,17 @@ import {
   XCircle,
   Search,
   ShieldCheck,
+  ShieldAlert,
   Plus,
+  Phone,
+  UserCheck,
 } from 'lucide-react';
-import { calculateAgeOnDate, formatAgePolicy, formatDobDisplay } from '@/lib/format';
+import {
+  getAgePolicy,
+  getTicketComplianceBadge,
+  type EventCountryCode,
+} from '@/lib/compliance';
+import { calculateAgeOnDate, formatDobDisplay } from '@/lib/format';
 import type { TicketRecord } from '@/lib/types';
 
 export interface ScannerEventOption {
@@ -21,6 +29,23 @@ export interface ScannerEventOption {
   title: string;
   event_date: string;
   min_age: number;
+  country_code?: EventCountryCode;
+  age_policy_code?: string;
+  curfew_time?: string | null;
+}
+
+interface GuardianDoorAlert {
+  isMinor: boolean;
+  countryCode: EventCountryCode;
+  badge: string;
+  detail: string;
+  curfewTime: string | null;
+  companionName: string | null;
+  companionTicketCode: string | null;
+  companionCheckedIn: boolean;
+  parentConfirmed: boolean;
+  parentPhone: string | null;
+  idReminder: string;
 }
 
 interface CheckinScannerClientProps {
@@ -36,6 +61,8 @@ interface ScanFeedback {
   attendeeName?: string;
   attendeeDob?: string | null;
   tierName?: string;
+  complianceBadge?: string;
+  guardianAlert?: GuardianDoorAlert | null;
   detail: string;
   code: string;
 }
@@ -87,10 +114,67 @@ export function CheckinScannerClient({
   const checkingRef = useRef<boolean>(false);
 
   const activeEvent = events.find((e) => e.id === selectedEventId) || events[0] || null;
-  const eventTickets = activeEvent
-    ? tickets.filter((t) => t.event_id === activeEvent.id)
-    : [];
+  const activePolicy = activeEvent
+    ? getAgePolicy(activeEvent.country_code, activeEvent.age_policy_code, activeEvent.min_age)
+    : null;
+  const eventTickets = useMemo(
+    () => (activeEvent ? tickets.filter((t) => t.event_id === activeEvent.id) : []),
+    [activeEvent, tickets]
+  );
   const checkedInCount = eventTickets.filter((t) => t.status === 'checked_in').length;
+
+  const buildLocalGuardianAlert = useCallback(
+    (match: TicketRecord): { badge: string; alert: GuardianDoorAlert | null } => {
+      if (!activeEvent) return { badge: '18+', alert: null };
+      const countryCode: EventCountryCode = activeEvent.country_code || 'DE';
+      const age = calculateAgeOnDate(match.attendee_dob, activeEvent.event_date);
+      const comp = getTicketComplianceBadge({
+        countryCode,
+        agePolicyCode: activeEvent.age_policy_code,
+        minAge: activeEvent.min_age,
+        curfewTime: activeEvent.curfew_time,
+        isMinorTicket: match.is_minor_ticket,
+        requiresGuardianPass: match.requires_guardian_pass,
+        attendeeAgeOnEventDate: age,
+        guardianPass: match.guardian_pass,
+      });
+
+      if (!comp.isMinor) {
+        return { badge: comp.badge, alert: null };
+      }
+
+      const gp = match.guardian_pass || null;
+      const companionTicketLive = gp?.companion_ticket_code
+        ? eventTickets.find(
+            (t) => t.ticket_code.toUpperCase() === gp.companion_ticket_code?.toUpperCase()
+          )
+        : null;
+      const companionCheckedIn =
+        companionTicketLive?.status === 'checked_in' ||
+        gp?.companion_ticket_status === 'checked_in';
+
+      return {
+        badge: comp.badge,
+        alert: {
+          isMinor: true,
+          countryCode,
+          badge: comp.badge,
+          detail: comp.detail,
+          curfewTime: activeEvent.curfew_time || null,
+          companionName: gp?.companion_full_name || null,
+          companionTicketCode: gp?.companion_ticket_code || null,
+          companionCheckedIn,
+          parentConfirmed: Boolean(gp?.parent_confirmed_at),
+          parentPhone: gp?.parent_phone || null,
+          idReminder:
+            countryCode === 'DE'
+              ? 'Check original photo IDs (minor & 18+ companion) + signed § 5 JuSchG Muttizettel & parent ID copy.'
+              : 'Check original government photo IDs (minor & linked adult companion) + signed Parental Consent PDF.',
+        },
+      };
+    },
+    [activeEvent, eventTickets]
+  );
 
   const verifyTicketCode = useCallback(
     async (rawCode: string) => {
@@ -116,6 +200,9 @@ export function CheckinScannerClient({
             });
             return;
           }
+
+          const { badge, alert } = buildLocalGuardianAlert(match);
+
           if (match.status === 'checked_in') {
             playDoorTone(false);
             setFeedback({
@@ -124,6 +211,8 @@ export function CheckinScannerClient({
               attendeeName: match.attendee_name,
               attendeeDob: match.attendee_dob,
               tierName: match.tier_name,
+              complianceBadge: badge,
+              guardianAlert: alert,
               detail: 'This QR pass was already scanned.',
               code,
             });
@@ -140,10 +229,14 @@ export function CheckinScannerClient({
           playDoorTone(true);
           setFeedback({
             ok: true,
-            headline: 'Access Granted — Check Photo ID',
+            headline: alert
+              ? 'MINOR TICKET — Verify Guardian & Photo ID'
+              : 'Access Granted — Check Photo ID',
             attendeeName: match.attendee_name,
             attendeeDob: match.attendee_dob,
             tierName: match.tier_name,
+            complianceBadge: badge,
+            guardianAlert: alert,
             detail: 'Verify legal name & age against physical government ID.',
             code,
           });
@@ -166,6 +259,8 @@ export function CheckinScannerClient({
             attendeeName: data.attendeeName,
             attendeeDob: data.attendeeDob,
             tierName: data.tierName,
+            complianceBadge: data.complianceBadge,
+            guardianAlert: data.guardianAlert || null,
             detail: data.error || 'Ticket could not be verified.',
             code,
           });
@@ -202,10 +297,14 @@ export function CheckinScannerClient({
         playDoorTone(true);
         setFeedback({
           ok: true,
-          headline: 'Access Granted — Check Photo ID',
+          headline: data.guardianAlert
+            ? 'MINOR TICKET — Verify Guardian & Photo ID'
+            : 'Access Granted — Check Photo ID',
           attendeeName: data.attendeeName,
           attendeeDob: data.attendeeDob,
           tierName: data.tierName,
+          complianceBadge: data.complianceBadge,
+          guardianAlert: data.guardianAlert || null,
           detail: 'Verify legal name & age against physical government ID.',
           code,
         });
@@ -215,7 +314,7 @@ export function CheckinScannerClient({
         setChecking(false);
       }
     },
-    [activeEvent, eventTickets, isDemo]
+    [activeEvent, buildLocalGuardianAlert, eventTickets, isDemo]
   );
 
   const stopCamera = useCallback(() => {
@@ -247,7 +346,6 @@ export function CheckinScannerClient({
     }
   };
 
-  // Universal jsQR frame scanner (works on iOS Safari, Android Chrome, and Desktop)
   useEffect(() => {
     if (!cameraActive || !videoRef.current || !streamRef.current) return;
     const videoEl = videoRef.current;
@@ -297,7 +395,7 @@ export function CheckinScannerClient({
     );
   });
 
-  if (!activeEvent) {
+  if (!activeEvent || !activePolicy) {
     return (
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
         <Link
@@ -343,9 +441,9 @@ export function CheckinScannerClient({
           Dashboard
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border-2 border-ink bg-pinksoft px-3 py-1 font-mono text-xs font-bold text-ink">
-            {formatAgePolicy(activeEvent.min_age)} · ID Check
+            {activePolicy.shortBadge} · ID Check
           </span>
           <span className="rounded-full border-2 border-ink bg-white px-3.5 py-1 font-mono text-xs font-bold text-ink">
             {checkedInCount} / {eventTickets.length} Checked In
@@ -364,11 +462,14 @@ export function CheckinScannerClient({
             }}
             className="rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink"
           >
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.title} ({formatAgePolicy(ev.min_age)})
-              </option>
-            ))}
+            {events.map((ev) => {
+              const p = getAgePolicy(ev.country_code, ev.age_policy_code, ev.min_age);
+              return (
+                <option key={ev.id} value={ev.id}>
+                  {ev.title} ({p.shortBadge})
+                </option>
+              );
+            })}
           </select>
         )}
       </div>
@@ -386,10 +487,83 @@ export function CheckinScannerClient({
               <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-pinkbg" />
             )}
             <div className="flex-1">
-              <p className="font-sans text-base font-bold text-ink">{feedback.headline}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-sans text-base font-bold text-ink">{feedback.headline}</p>
+                {feedback.complianceBadge && (
+                  <span className="rounded-full bg-ink px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                    {feedback.complianceBadge}
+                  </span>
+                )}
+              </div>
               <p className="font-mono text-xs text-muted">{feedback.code}</p>
             </div>
           </div>
+
+          {/* High-Contrast MINOR / GUARDIAN DOOR ALERT */}
+          {feedback.guardianAlert && (
+            <div className="space-y-3 rounded-xl border-2 border-ink bg-ink p-4 text-white">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-pinksoft">
+                  <ShieldAlert className="h-4 w-4 text-pinkbg" />
+                  MINOR DOOR ALERT · {feedback.guardianAlert.badge}
+                </p>
+                {feedback.guardianAlert.companionName && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                      feedback.guardianAlert.companionCheckedIn
+                        ? 'bg-emerald-400 text-ink'
+                        : 'bg-pinkbg text-white'
+                    }`}
+                  >
+                    {feedback.guardianAlert.companionCheckedIn
+                      ? 'Companion Checked In'
+                      : 'Companion Not Checked In Yet'}
+                  </span>
+                )}
+              </div>
+
+              {feedback.guardianAlert.companionName ? (
+                <div className="grid gap-2 rounded-lg bg-white/10 p-3 text-xs sm:grid-cols-2">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase text-white/70">
+                      Linked Adult Companion
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 font-bold text-white">
+                      <UserCheck className="h-3.5 w-3.5 text-pinksoft" />
+                      {feedback.guardianAlert.companionName}
+                    </p>
+                    <p className="font-mono text-[11px] text-pinksoft">
+                      Ticket: {feedback.guardianAlert.companionTicketCode || 'Linked'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase text-white/70">
+                      Parent Authorization &amp; Emergency
+                    </p>
+                    <p className="mt-0.5 font-bold text-white">
+                      {feedback.guardianAlert.parentConfirmed
+                        ? 'Digitally Confirmed'
+                        : 'Check Signed Paper Form'}
+                    </p>
+                    {feedback.guardianAlert.parentPhone && (
+                      <p className="flex items-center gap-1 font-mono text-[11px] text-white/85">
+                        <Phone className="h-3 w-3" />
+                        {feedback.guardianAlert.parentPhone}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-lg bg-pinkbg px-3 py-2 text-xs font-bold text-white">
+                  NO DIGITAL GUARDIAN PASS LINKED — Enforce curfew ({feedback.guardianAlert.curfewTime || 'local rule'}) or verify physical parent presence.
+                </p>
+              )}
+
+              <p className="text-[11px] leading-relaxed text-white/90">
+                {feedback.guardianAlert.idReminder}
+              </p>
+            </div>
+          )}
 
           {feedback.attendeeName && (
             <div className="rounded-xl border-2 border-ink bg-pinksoft/60 p-4">
@@ -406,7 +580,7 @@ export function CheckinScannerClient({
                   </span>
                 )}
                 {feedback.tierName && <span>Tier: {feedback.tierName}</span>}
-                <span>Policy: {formatAgePolicy(activeEvent.min_age)}</span>
+                <span>Policy: {activePolicy.shortBadge}</span>
               </div>
             </div>
           )}
@@ -483,10 +657,18 @@ export function CheckinScannerClient({
             filteredTickets.map((t) => {
               const done = t.status === 'checked_in';
               const guestAge = calculateAgeOnDate(t.attendee_dob, activeEvent.event_date);
+              const { badge, alert } = buildLocalGuardianAlert(t);
               return (
                 <div key={t.id} className="flex items-center justify-between gap-3 py-3">
                   <div>
-                    <p className="text-sm font-bold text-ink">{t.attendee_name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-ink">{t.attendee_name}</p>
+                      {alert && (
+                        <span className="rounded-full bg-ink px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                          {badge}
+                        </span>
+                      )}
+                    </div>
                     <p className="font-mono text-xs text-muted">
                       {t.ticket_code} · {t.tier_name}
                       {t.attendee_dob

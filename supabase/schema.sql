@@ -15,6 +15,8 @@ create table if not exists public.profiles (
   role text not null default 'organizer' check (role in ('user', 'organizer', 'admin')),
   stripe_account_id text unique,
   stripe_onboarding_complete boolean not null default false,
+  stripe_charges_enabled boolean not null default false,
+  stripe_payouts_enabled boolean not null default false,
   zero_fee_tickets_remaining integer not null default 0 check (zero_fee_tickets_remaining >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -108,6 +110,12 @@ create table if not exists public.events (
   cover_image_url text,
   currency text not null default 'EUR',
   min_age integer not null default 0 check (min_age >= 0 and min_age <= 99),
+  country_code text not null default 'DE' check (country_code in ('DE', 'AT_CH', 'UK', 'US', 'INTL')),
+  age_policy_code text not null default 'de_18_plus',
+  guardian_pass_enabled boolean not null default false,
+  max_minors_per_adult integer not null default 1 check (max_minors_per_adult >= 1 and max_minors_per_adult <= 4),
+  curfew_time text,
+  refund_policy_summary text,
   status text not null default 'published' check (status in ('draft', 'published', 'sold_out', 'archived')),
   featured boolean not null default false,
   created_at timestamptz not null default now(),
@@ -171,6 +179,7 @@ create table if not exists public.orders (
   buyer_name text not null,
   buyer_email text not null,
   buyer_dob date,
+  is_minor_ticket boolean not null default false,
   stripe_checkout_session_id text unique,
   stripe_payment_intent_id text,
   subtotal_cents integer not null default 0,
@@ -196,6 +205,8 @@ create table if not exists public.tickets (
   attendee_name text not null,
   attendee_email text not null,
   attendee_dob date,
+  is_minor_ticket boolean not null default false,
+  requires_guardian_pass boolean not null default false,
   status text not null default 'valid' check (status in ('valid', 'checked_in', 'cancelled')),
   checked_in_at timestamptz,
   checked_in_by uuid references public.profiles (id) on delete set null,
@@ -269,6 +280,15 @@ create policy "Users update own profile"
     and role = (select p.role from public.profiles p where p.id = (select auth.uid()))
     and zero_fee_tickets_remaining = (
       select p.zero_fee_tickets_remaining from public.profiles p where p.id = (select auth.uid())
+    )
+    and stripe_onboarding_complete = (
+      select p.stripe_onboarding_complete from public.profiles p where p.id = (select auth.uid())
+    )
+    and stripe_charges_enabled = (
+      select p.stripe_charges_enabled from public.profiles p where p.id = (select auth.uid())
+    )
+    and stripe_payouts_enabled = (
+      select p.stripe_payouts_enabled from public.profiles p where p.id = (select auth.uid())
     )
   );
 
@@ -532,4 +552,53 @@ create policy "Organizers delete own event covers"
   using (
     bucket_id = 'event-covers'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+-- ----------------------------------------------------------------------------
+-- 11. UNIVERSAL DIGITAL GUARDIAN PASSES & GERMAN MUTTIZETTEL (NO ID PHOTOS)
+-- ----------------------------------------------------------------------------
+create table if not exists public.guardian_passes (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null unique references public.tickets (id) on delete cascade,
+  event_id uuid not null references public.events (id) on delete cascade,
+  country_code text not null default 'DE' check (country_code in ('DE', 'AT_CH', 'UK', 'US', 'INTL')),
+  minor_full_name text not null,
+  minor_dob date not null,
+  minor_address text not null,
+  parent_full_name text not null,
+  parent_phone text not null,
+  parent_email text,
+  parent_address text not null,
+  parent_confirmation_token text not null unique,
+  parent_confirmed_at timestamptz,
+  companion_full_name text not null,
+  companion_dob date not null,
+  companion_email text not null,
+  companion_ticket_id uuid references public.tickets (id) on delete set null,
+  companion_ticket_code text,
+  status text not null default 'draft' check (status in ('draft', 'companion_linked', 'parent_confirmed', 'verified')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_guardian_passes_event on public.guardian_passes (event_id);
+create index if not exists idx_guardian_passes_companion_ticket on public.guardian_passes (companion_ticket_id);
+
+drop trigger if exists touch_guardian_passes_updated_at on public.guardian_passes;
+create trigger touch_guardian_passes_updated_at
+  before update on public.guardian_passes
+  for each row execute function public.touch_updated_at();
+
+alter table public.guardian_passes enable row level security;
+grant select on public.guardian_passes to authenticated;
+
+drop policy if exists "Organizers read own event guardian passes" on public.guardian_passes;
+create policy "Organizers read own event guardian passes"
+  on public.guardian_passes for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.events e
+      where e.id = guardian_passes.event_id and e.organizer_id = (select auth.uid())
+    )
   );

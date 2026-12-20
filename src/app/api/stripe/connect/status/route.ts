@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getStripe } from '@/lib/stripe';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 
 export async function GET() {
   const stripe = getStripe();
   const supabase = await createServerSupabase();
 
   if (!stripe || !supabase) {
-    return NextResponse.json({ onboardingComplete: false, demo: true });
+    return NextResponse.json({
+      onboardingComplete: false,
+      chargesEnabled: false,
+      payoutsEnabled: false,
+      demo: true,
+    });
   }
 
   const {
@@ -24,23 +29,38 @@ export async function GET() {
     .single();
 
   if (!profile?.stripe_account_id) {
-    return NextResponse.json({ onboardingComplete: false });
+    return NextResponse.json({
+      onboardingComplete: false,
+      chargesEnabled: false,
+      payoutsEnabled: false,
+    });
   }
 
   try {
     const account = await stripe.accounts.retrieve(profile.stripe_account_id);
-    const onboardingComplete = Boolean(account.details_submitted && account.charges_enabled);
+    const chargesEnabled = Boolean(account.charges_enabled);
+    const payoutsEnabled = Boolean(account.payouts_enabled);
+    const onboardingComplete = Boolean(
+      account.details_submitted && chargesEnabled && payoutsEnabled
+    );
 
-    await supabase
-      .from('profiles')
-      .update({ stripe_onboarding_complete: onboardingComplete })
-      .eq('id', user.id);
+    const admin = createAdminSupabase();
+    if (admin) {
+      await admin
+        .from('profiles')
+        .update({
+          stripe_onboarding_complete: onboardingComplete,
+          stripe_charges_enabled: chargesEnabled,
+          stripe_payouts_enabled: payoutsEnabled,
+        })
+        .eq('id', user.id);
+    }
 
     return NextResponse.json({
       accountId: account.id,
       onboardingComplete,
-      chargesEnabled: account.charges_enabled,
-      payoutsEnabled: account.payouts_enabled,
+      chargesEnabled,
+      payoutsEnabled,
     });
   } catch (err) {
     return NextResponse.json(

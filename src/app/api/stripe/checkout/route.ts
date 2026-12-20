@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { calculateAgeOnDate } from '@/lib/format';
+import { getAgePolicy } from '@/lib/compliance';
 import { sendTicketEmail } from '@/lib/email';
 import { getTicketsByOrderId } from '@/lib/events-data';
-import { calculatePlatformFeeCents, getStripe } from '@/lib/stripe';
+import { calculateAgeOnDate, isOwnerAdminEmail } from '@/lib/format';
 import { generateTicketCode } from '@/lib/qrcode';
+import { calculatePlatformFeeCents, getStripe } from '@/lib/stripe';
 import { createAdminSupabase, isServerSupabaseConfigured } from '@/lib/supabase/server';
 
 const checkoutSchema = z.object({
@@ -17,6 +18,7 @@ const checkoutSchema = z.object({
   buyerDob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date of birth.'),
   buyerEmail: z.string().trim().email('Enter a valid email address.').max(180),
   idConfirmed: z.literal(true),
+  isMinorTicket: z.boolean().optional(),
   promoCode: z.string().trim().max(40).optional(),
 });
 
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
       buyerLastName,
       buyerDob,
       buyerEmail,
+      isMinorTicket: requestedMinorFlag,
       promoCode,
     } = parsed.data;
 
@@ -59,13 +62,17 @@ export async function POST(request: Request) {
 
     if (!stripe || !admin || !isServerSupabaseConfigured() || eventId.startsWith('demo-')) {
       const ticketCode = generateTicketCode();
-      return NextResponse.json({ demo: true, ticketCode });
+      return NextResponse.json({
+        demo: true,
+        ticketCode,
+        isMinorTicket: Boolean(requestedMinorFlag),
+      });
     }
 
     const { data: event } = await admin
       .from('events')
       .select(
-        '*, profiles!events_organizer_id_fkey(id, stripe_account_id, stripe_onboarding_complete, zero_fee_tickets_remaining)'
+        '*, profiles!events_organizer_id_fkey(id, email, role, stripe_account_id, stripe_onboarding_complete, stripe_charges_enabled, stripe_payouts_enabled, zero_fee_tickets_remaining)'
       )
       .eq('id', eventId)
       .single();
@@ -74,20 +81,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Event not found.' }, { status: 404 });
     }
 
-    // Hard server-side minimum age verification against the event date
-    const minAge = typeof event.min_age === 'number' ? event.min_age : 0;
+    // Hard server-side localized age policy verification against event date
+    const policy = getAgePolicy(
+      event.country_code,
+      event.age_policy_code,
+      typeof event.min_age === 'number' ? event.min_age : 18
+    );
     const ageOnEventDate = calculateAgeOnDate(buyerDob, event.event_date);
     if (ageOnEventDate === null || ageOnEventDate < 0 || ageOnEventDate > 120) {
       return NextResponse.json({ error: 'Please enter a valid date of birth.' }, { status: 400 });
     }
-    if (minAge > 0 && ageOnEventDate < minAge) {
+    if (policy.minAge > 0 && ageOnEventDate < policy.minAge) {
       return NextResponse.json(
         {
-          error: `Age restriction: This event is ${minAge}+ only. Attendees must be at least ${minAge} years old on the event date.`,
+          error: `Age restriction (${policy.label}): Attendees must be at least ${policy.minAge} years old on the event date.`,
         },
         { status: 403 }
       );
     }
+
+    const isUnder18 = ageOnEventDate < 18;
+    const isMinorTicket = Boolean(
+      (event.guardian_pass_enabled || policy.allowMinorWithGuardian) &&
+        (isUnder18 || requestedMinorFlag)
+    );
+    const requiresGuardianPass = Boolean(
+      isMinorTicket &&
+        (requestedMinorFlag ||
+          (policy.guardianMandatoryBelowAge > 0 &&
+            ageOnEventDate < policy.guardianMandatoryBelowAge))
+    );
 
     const { data: tier } = await admin
       .from('ticket_tiers')
@@ -128,8 +151,12 @@ export async function POST(request: Request) {
 
     const organizer = event.profiles as {
       id: string;
+      email: string | null;
+      role: string | null;
       stripe_account_id: string | null;
       stripe_onboarding_complete: boolean;
+      stripe_charges_enabled: boolean;
+      stripe_payouts_enabled: boolean;
       zero_fee_tickets_remaining: number;
     } | null;
 
@@ -147,7 +174,6 @@ export async function POST(request: Request) {
         const discountedTotal = Math.round(
           (rawSubtotalCents * (100 - appliedPromo.percent_off)) / 100
         );
-        // Stripe live minimum charge is 50 cents (€0.50 / $0.50 / £0.50)
         effectiveTotalCents = Math.max(50, discountedTotal);
         effectiveUnitAmount = Math.max(
           Math.ceil(50 / quantity),
@@ -186,6 +212,7 @@ export async function POST(request: Request) {
           buyer_name: buyerName,
           buyer_email: buyerEmail,
           buyer_dob: buyerDob,
+          is_minor_ticket: isMinorTicket,
           subtotal_cents: rawSubtotalCents,
           platform_fee_cents: 0,
           total_cents: 0,
@@ -206,6 +233,8 @@ export async function POST(request: Request) {
             attendee_name: buyerName,
             attendee_email: buyerEmail,
             attendee_dob: buyerDob,
+            is_minor_ticket: isMinorTicket,
+            requires_guardian_pass: requiresGuardianPass,
             status: 'valid',
           }))
         );
@@ -222,7 +251,51 @@ export async function POST(request: Request) {
         }
       }
 
-      return NextResponse.json({ ticketCode: codes[0], orderId: order?.id });
+      return NextResponse.json({
+        ticketCode: codes[0],
+        orderId: order?.id,
+        isMinorTicket,
+        requiresGuardianPass,
+      });
+    }
+
+    // Strict Stripe Connect Express payout enforcement for third-party organizers
+    const isOrganizerAdmin =
+      organizer?.role === 'admin' || isOwnerAdminEmail(organizer?.email);
+
+    let hasActiveExpress = Boolean(
+      organizer?.stripe_account_id &&
+        organizer?.stripe_charges_enabled &&
+        organizer?.stripe_payouts_enabled
+    );
+
+    if (!isOrganizerAdmin && organizer?.stripe_account_id && !hasActiveExpress) {
+      try {
+        const acct = await stripe.accounts.retrieve(organizer.stripe_account_id);
+        const chargesEnabled = Boolean(acct.charges_enabled);
+        const payoutsEnabled = Boolean(acct.payouts_enabled);
+        hasActiveExpress = chargesEnabled && payoutsEnabled;
+        await admin
+          .from('profiles')
+          .update({
+            stripe_onboarding_complete: Boolean(acct.details_submitted && hasActiveExpress),
+            stripe_charges_enabled: chargesEnabled,
+            stripe_payouts_enabled: payoutsEnabled,
+          })
+          .eq('id', organizer.id);
+      } catch {
+        hasActiveExpress = false;
+      }
+    }
+
+    if (!isOrganizerAdmin && !hasActiveExpress) {
+      return NextResponse.json(
+        {
+          error:
+            'Paid checkout is paused for this event until the organizer completes Stripe Express payout verification.',
+        },
+        { status: 503 }
+      );
     }
 
     const { feeCents, billableTickets } = calculatePlatformFeeCents({
@@ -232,9 +305,7 @@ export async function POST(request: Request) {
     });
 
     const coveredZeroFeeTickets = quantity - billableTickets;
-    const hasConnectedExpress = Boolean(
-      organizer?.stripe_account_id && organizer?.stripe_onboarding_complete
-    );
+    const routeViaConnect = Boolean(hasActiveExpress && organizer?.stripe_account_id);
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
@@ -248,12 +319,12 @@ export async function POST(request: Request) {
             unit_amount: effectiveUnitAmount,
             product_data: {
               name: `${event.title} — ${tier.name}${appliedPromo ? ` (${appliedPromo.code} · ${appliedPromo.percent_off}% Off)` : ''}`,
-              description: `${event.venue_name}, ${event.city}${minAge > 0 ? ` (${minAge}+ · Photo ID Required)` : ' (Photo ID Required)'}`,
+              description: `${event.venue_name}, ${event.city} (${policy.shortBadge} · Photo ID Required)`,
             },
           },
         },
       ],
-      ...(hasConnectedExpress && organizer?.stripe_account_id
+      ...(routeViaConnect && organizer?.stripe_account_id
         ? {
             payment_intent_data: {
               ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
@@ -271,8 +342,10 @@ export async function POST(request: Request) {
         buyerName,
         buyerEmail,
         buyerDob,
+        isMinorTicket: isMinorTicket ? '1' : '0',
+        requiresGuardianPass: requiresGuardianPass ? '1' : '0',
         promoCode: appliedPromo?.code || '',
-        platformFeeCents: String(feeCents),
+        platformFeeCents: String(routeViaConnect ? feeCents : 0),
         organizerId: organizer?.id || '',
         coveredZeroFeeTickets: String(coveredZeroFeeTickets),
       },
@@ -285,9 +358,10 @@ export async function POST(request: Request) {
       buyer_name: buyerName,
       buyer_email: buyerEmail,
       buyer_dob: buyerDob,
+      is_minor_ticket: isMinorTicket,
       stripe_checkout_session_id: session.id,
       subtotal_cents: rawSubtotalCents,
-      platform_fee_cents: hasConnectedExpress ? feeCents : 0,
+      platform_fee_cents: routeViaConnect ? feeCents : 0,
       total_cents: effectiveTotalCents,
       currency,
       status: 'pending',
