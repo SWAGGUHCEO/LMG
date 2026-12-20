@@ -76,8 +76,7 @@ export function HostLaunchpadClient() {
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
                 <span>
-                  Events with up to 99 tickets: Flat <strong>€1 / $1</strong> per paid ticket (+
-                  Stripe)
+                  Events with up to 99 tickets: Flat <strong>$1</strong> per paid ticket (+ Stripe)
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -90,20 +89,20 @@ export function HostLaunchpadClient() {
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
                 <span>
-                  Free tickets: Always <strong>€0 / $0</strong>
+                  Free tickets: Always <strong>$0</strong>
                 </span>
               </li>
             </ul>
 
             {/* Crisp 2-line Visual Example */}
             <div className="mt-4 space-y-1.5 rounded-xl border border-ink/20 bg-pinksoft/70 p-3 font-mono text-[11px] font-semibold text-ink">
-              <p>Intimate Drop (80 tickets @ €20): €1.00 / ticket</p>
-              <p>Club Night (150 tickets @ €20): €0.40 / ticket (2%)</p>
+              <p>Intimate Drop (80 tickets @ $20): $1.00 / ticket</p>
+              <p>Club Night (150 tickets @ $20): $0.40 / ticket (2%)</p>
             </div>
           </div>
 
           <p className="mt-4 border-t border-ink/10 pt-3 text-xs font-bold text-ink">
-            Pass fees to buyers in 1 click so hosting costs you €0.
+            Pass fees to buyers in 1 click so hosting costs you $0.
           </p>
         </article>
 
@@ -138,7 +137,7 @@ export function HostLaunchpadClient() {
           </div>
         </article>
 
-        {/* Card 03 — Global Guardian Pass & German Muttizettel */}
+        {/* Card 03 — Global Digital Guardian Pass */}
         <article className="lmg-card flex flex-col justify-between p-7">
           <div>
             <div className="flex items-center justify-between">
@@ -149,12 +148,12 @@ export function HostLaunchpadClient() {
             </div>
 
             <h2 className="mt-5 font-sans text-xl font-bold tracking-tight text-ink">
-              Global Guardian Pass &amp; German Muttizettel
+              Global Digital Guardian Pass
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              Region-aware age rules for DE (§ 5 JuSchG), AT/CH, UK, US (21+), and EU/Intl. Minors
-              link their ticket to an adult companion and export a localized, print-ready
-              Muttizettel or Parental Consent PDF — with live alerts on the Door QR Scanner.
+              Region-aware age rules for US (21+), UK, Germany, AT/CH, and EU/Intl. Minors link
+              their ticket to an adult companion and export a print-ready Parental Consent &amp;
+              Guardian Authorization PDF — with live alerts on the Door QR Scanner.
             </p>
           </div>
 
@@ -177,7 +176,7 @@ export function HostLaunchpadClient() {
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Connect and verify Stripe Express once inside your dashboard (charges &amp; payouts
             active). Ticket funds route directly to your connected account — never pooled on Lemon
-            Music Group. Free (€0) drops can publish immediately.
+            Music Group. Free ($0) drops can publish immediately.
           </p>
         </div>
 

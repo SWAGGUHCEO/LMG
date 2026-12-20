@@ -167,9 +167,7 @@ export function CheckinScannerClient({
           parentConfirmed: Boolean(gp?.parent_confirmed_at),
           parentPhone: gp?.parent_phone || null,
           idReminder:
-            countryCode === 'DE'
-              ? 'Check original photo IDs (minor & 18+ companion) + signed § 5 JuSchG Muttizettel & parent ID copy.'
-              : 'Check original government photo IDs (minor & linked adult companion) + signed Parental Consent PDF.',
+            'Check original government photo IDs (minor & linked adult companion) + signed Parental Consent & Guardian Pass PDF.',
         },
       };
     },

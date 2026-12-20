@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   },
   description:
     'We build distinct brands, sound, and cultural presence. Creative Direction, Executive Production, Brand Psychology, and Event Ticketing.',
-  authors: [{ name: 'Kingsley Poku — Lemon Music Group' }],
+  authors: [{ name: 'Lemon Music Group' }],
   openGraph: {
     type: 'website',
     locale: 'en_US',

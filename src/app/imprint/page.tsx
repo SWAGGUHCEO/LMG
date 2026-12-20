@@ -3,9 +3,8 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Imprint (Impressum)',
-  description:
-    'Legal notice for Lemon Music Group — Sole Proprietorship (Einzelunternehmen) owned by Kingsley Poku.',
+  title: 'Imprint',
+  description: 'Legal notice and business details for Lemon Music Group.',
 };
 
 export default function ImprintPage() {
@@ -23,8 +22,7 @@ export default function ImprintPage() {
         <div className="border-b border-ink/10 pb-5">
           <h1 className="font-sans text-3xl font-bold text-ink">Imprint</h1>
           <p className="mt-1 text-sm text-muted">
-            Information pursuant to &sect; 5 DDG — Sole Proprietorship (Einzelunternehmen),
-            registered in Germany, operating internationally.
+            Official legal notice — Sole Proprietorship registered in Germany, operating globally.
           </p>
         </div>
 
@@ -34,7 +32,7 @@ export default function ImprintPage() {
             <dd className="font-semibold text-ink sm:col-span-2">Lemon Music Group</dd>
           </div>
           <div className="grid gap-1 border-b border-ink/10 pb-3 sm:grid-cols-3">
-            <dt className="font-semibold text-muted">Owner &amp; Responsible (&sect; 18 Abs. 2 MStV)</dt>
+            <dt className="font-semibold text-muted">Responsible Owner</dt>
             <dd className="font-semibold text-ink sm:col-span-2">Kingsley Poku</dd>
           </div>
           <div className="grid gap-1 border-b border-ink/10 pb-3 sm:grid-cols-3">
@@ -57,14 +55,14 @@ export default function ImprintPage() {
             </dd>
           </div>
           <div className="grid gap-1 border-b border-ink/10 pb-3 sm:grid-cols-3">
-            <dt className="font-semibold text-muted">VAT ID (USt-IdNr.)</dt>
+            <dt className="font-semibold text-muted">VAT ID</dt>
             <dd className="font-mono font-semibold text-ink sm:col-span-2">DE464339483</dd>
           </div>
         </dl>
 
         <p className="text-xs leading-relaxed text-muted">
           We are neither obliged nor willing to participate in dispute resolution proceedings before
-          a consumer arbitration board (&sect; 36 VSBG).
+          a consumer arbitration board.
         </p>
       </div>
     </main>

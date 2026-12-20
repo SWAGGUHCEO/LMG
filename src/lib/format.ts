@@ -8,7 +8,7 @@ export function isOwnerAdminEmail(email?: string | null): boolean {
   return (OWNER_ADMIN_EMAILS as readonly string[]).includes(email.trim().toLowerCase());
 }
 
-export function formatMoney(cents: number, currency = 'EUR'): string {
+export function formatMoney(cents: number, currency = 'USD'): string {
   if (cents === 0) return 'FREE';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',

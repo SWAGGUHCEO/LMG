@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Download, ShieldCheck } from 'lucide-react';
-import { normalizeCountryCode } from '@/lib/compliance';
 import { formatDobDisplay } from '@/lib/format';
 
 interface ParentConfirmClientProps {
@@ -27,7 +26,6 @@ export function ParentConfirmClient({
   eventTitle,
   eventDate,
   venueLine,
-  countryCode,
   ticketCode,
   minorName,
   minorDob,
@@ -41,8 +39,7 @@ export function ParentConfirmClient({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isGerman = normalizeCountryCode(countryCode) === 'DE';
-  const formattedDate = new Date(eventDate).toLocaleDateString(isGerman ? 'de-DE' : 'en-US', {
+  const formattedDate = new Date(eventDate).toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'long',
     day: 'numeric',
@@ -71,12 +68,10 @@ export function ParentConfirmClient({
       <div className="lmg-card space-y-6 p-6 sm:p-8">
         <div>
           <span className="inline-block rounded-full bg-pinksoft px-3 py-1 font-mono text-[11px] font-bold uppercase text-ink">
-            {isGerman
-              ? 'Eltern-Bestätigung · § 5 JuSchG Muttizettel'
-              : 'Parent / Legal Guardian Confirmation'}
+            Parent / Legal Guardian Confirmation
           </span>
           <h1 className="mt-3 font-sans text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            {isGerman ? 'Erziehungsbeauftragung bestätigen' : 'Confirm Parental Authorization'}
+            Confirm Parental Authorization
           </h1>
           <p className="mt-1.5 text-sm text-muted">
             Review the minor, designated adult companion, and event details below before confirming.
@@ -149,7 +144,7 @@ export function ParentConfirmClient({
                   className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink"
                 >
                   <Download className="h-4 w-4" />
-                  {isGerman ? 'Download Muttizettel (PDF)' : 'Download Guardian Pass (PDF)'}
+                  Download Guardian Pass (PDF)
                 </a>
                 <Link
                   href={`/tickets/${encodeURIComponent(ticketCode)}`}
@@ -168,11 +163,7 @@ export function ParentConfirmClient({
             className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-60"
           >
             <CheckCircle2 className="h-4 w-4" />
-            {submitting
-              ? 'Confirming...'
-              : isGerman
-                ? 'Erziehungsbeauftragung digital bestätigen'
-                : 'Confirm Parental Authorization'}
+            {submitting ? 'Confirming...' : 'Confirm Parental Authorization'}
           </button>
         )}
       </div>

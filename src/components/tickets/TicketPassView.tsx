@@ -106,8 +106,7 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
             ticket.event_guardian_pass_enabled ||
             ticket.guardian_pass
         );
-        const guardianTitle = getGuardianDocumentTitle(ticket.event_country_code);
-        const isGerman = ticket.event_country_code === 'DE';
+        const guardianTitle = getGuardianDocumentTitle();
 
         return (
           <div key={ticket.id} className="lmg-card overflow-hidden p-6 sm:p-8">
@@ -180,7 +179,7 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
                 </span>
               </div>
 
-              {/* Digital Guardian Pass / German Muttizettel Module */}
+              {/* Digital Guardian Pass Module */}
               {showGuardianModule && (
                 <div className="space-y-3 rounded-2xl border-2 border-ink bg-pinksoft/70 p-4">
                   <div className="flex items-start gap-2.5">
@@ -199,13 +198,7 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
                       className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-pinkbg"
                     >
                       <FileCheck2 className="h-3.5 w-3.5" />
-                      {ticket.guardian_pass
-                        ? isGerman
-                          ? 'Edit Muttizettel'
-                          : 'Edit Guardian Pass'
-                        : isGerman
-                          ? 'Create Muttizettel (§ 5 JuSchG)'
-                          : 'Create Guardian Pass'}
+                      {ticket.guardian_pass ? 'Edit Guardian Pass' : 'Create Guardian Pass'}
                     </Link>
 
                     {ticket.guardian_pass && (
@@ -214,7 +207,7 @@ export function TicketPassView({ passes, isDemo, capabilities }: TicketPassViewP
                         className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-pinksoft"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        {isGerman ? 'Muttizettel PDF' : 'Guardian Pass PDF'}
+                        Guardian Pass PDF
                       </a>
                     )}
                   </div>

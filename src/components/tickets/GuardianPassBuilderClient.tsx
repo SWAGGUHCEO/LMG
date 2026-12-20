@@ -34,7 +34,6 @@ export function GuardianPassBuilderClient({
   policy,
   isDemo,
 }: GuardianPassBuilderClientProps) {
-  const isGerman = countryConfig.code === 'DE';
   const maxMinors = ticket.event_max_minors_per_adult || 1;
 
   const [guardianPass, setGuardianPass] = useState<GuardianPassRecord | null>(
@@ -127,9 +126,7 @@ export function GuardianPassBuilderClient({
 
       setGuardianPass(data.guardianPass);
       setSuccessMsg(
-        isGerman
-          ? 'Muttizettel gespeichert & Begleitperson-Ticket verknüpft. Jetzt PDF herunterladen und unterschreiben.'
-          : 'Digital Guardian Pass saved & adult companion ticket linked. Download and sign your PDF below.'
+        'Digital Guardian Pass saved & adult companion ticket linked. Download and sign your PDF below.'
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed.');
@@ -150,7 +147,6 @@ export function GuardianPassBuilderClient({
         return;
       }
 
-      // In demo preview mode, POST the live state to generate an authentic localized PDF download
       const res = await fetch(
         `/api/tickets/${encodeURIComponent(ticket.ticket_code)}/guardian-pass/pdf`,
         {
@@ -164,9 +160,7 @@ export function GuardianPassBuilderClient({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = isGerman
-        ? `lemon-muttizettel-${ticket.ticket_code}.pdf`
-        : `lemon-guardian-pass-${ticket.ticket_code}.pdf`;
+      a.download = `lemon-guardian-pass-${ticket.ticket_code}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -206,14 +200,10 @@ export function GuardianPassBuilderClient({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-mono text-xs font-bold uppercase text-pinkbg">
-              {isGerman
-                ? '§ 1 Abs. 1 Nr. 4 / § 5 JuSchG · Erziehungsbeauftragung'
-                : `Universal Digital Guardian Pass · ${countryConfig.label}`}
+              Universal Digital Guardian Pass · {countryConfig.label}
             </p>
             <h1 className="mt-1 font-sans text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              {isGerman
-                ? 'Digital Muttizettel Builder'
-                : 'Parental Consent & Guardian Companion Pass'}
+              Parental Consent &amp; Guardian Companion Pass
             </h1>
             <p className="mt-1 text-sm text-muted">
               {ticket.event_title} · {ticket.venue_name}, {ticket.city}
@@ -228,15 +218,11 @@ export function GuardianPassBuilderClient({
         <div className="flex items-start gap-3 rounded-xl border-2 border-ink bg-pinksoft p-4">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
           <div className="text-xs leading-relaxed text-ink">
-            <p className="font-bold">
-              {isGerman
-                ? 'Datenschutz-Schutz: Keine Ausweisfotos hochladen'
-                : 'Privacy Safeguard: Do Not Upload ID Card Photos'}
-            </p>
+            <p className="font-bold">Privacy Safeguard: Do Not Upload ID Card Photos</p>
             <p className="mt-0.5">
-              {isGerman
-                ? 'Lemon Music Group speichert bewusst keine Ausweis-Scans auf dem Server. Bitte am Einlass vorzeigen: (1) das generierte & unterschriebene Muttizettel-PDF, (2) Original-Ausweise der minderjährigen & volljährigen Person, (3) Ausweiskopie eines Elternteils gemäß Hausrecht.'
-                : 'Lemon Music Group never stores raw ID card photos on our servers. Present your signed PDF, physical government photo IDs for both attendees, and parent verification directly at venue entry per local law and venue policy.'}
+              Lemon Music Group never stores raw ID card photos on our servers. Present your signed
+              PDF, physical government photo IDs for both attendees, and any parent verification
+              required directly at venue entry per local law and venue policy.
             </p>
           </div>
         </div>
@@ -275,18 +261,14 @@ export function GuardianPassBuilderClient({
                 className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-5 py-2 text-xs font-semibold text-white hover:bg-ink disabled:opacity-50"
               >
                 <Download className="h-4 w-4" />
-                {downloadingPdf
-                  ? 'Generating PDF...'
-                  : isGerman
-                    ? 'Download Muttizettel PDF'
-                    : 'Download Guardian Pass PDF'}
+                {downloadingPdf ? 'Generating PDF...' : 'Download Guardian Pass PDF'}
               </button>
             </div>
           </div>
         )}
       </section>
 
-      {/* Localized 3-Section Builder Form */}
+      {/* 3-Section Builder Form */}
       <form onSubmit={handleSave} className="lmg-card space-y-6 p-6 sm:p-8">
         {/* 1. Minor Details */}
         <div className="space-y-3">
@@ -294,7 +276,7 @@ export function GuardianPassBuilderClient({
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-pinksoft font-mono text-xs font-bold text-ink">
               1
             </span>
-            {isGerman ? 'Minderjährige Person (Minor Attendee)' : 'Minor Attendee Details'}
+            Minor Attendee Details
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -320,9 +302,7 @@ export function GuardianPassBuilderClient({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-ink">
-              {isGerman ? 'Wohnanschrift (Street, ZIP, City)' : 'Residential Address'}
-            </label>
+            <label className="mb-1 block text-xs font-semibold text-ink">Residential Address</label>
             <input
               type="text"
               required
@@ -340,9 +320,7 @@ export function GuardianPassBuilderClient({
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-pinksoft font-mono text-xs font-bold text-ink">
               2
             </span>
-            {isGerman
-              ? 'Personensorgeberechtigte Person (Parent / Legal Guardian)'
-              : 'Parent / Legal Guardian Details'}
+            Parent / Legal Guardian Details
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -365,7 +343,7 @@ export function GuardianPassBuilderClient({
                 required
                 value={parentPhone}
                 onChange={(e) => setParentPhone(e.target.value)}
-                placeholder="+49 170 ..."
+                placeholder="+1 555 ..."
                 className="w-full rounded-xl border-2 border-ink/20 px-3.5 py-2.5 text-sm text-ink focus:border-pinkbg focus:outline-none"
               />
             </div>
@@ -404,9 +382,7 @@ export function GuardianPassBuilderClient({
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-pinksoft font-mono text-xs font-bold text-ink">
                 3
               </span>
-              {isGerman
-                ? `Erziehungsbeauftragte Begleitperson (${policy.adultAge}+)`
-                : `Designated Adult Companion (${policy.adultAge}+)`}
+              {`Designated Adult Companion (${policy.adultAge}+)`}
             </h2>
             <span className="rounded-full bg-pinksoft px-2.5 py-0.5 font-mono text-[10px] font-bold text-ink">
               Max {maxMinors} minor{maxMinors > 1 ? 's' : ''} / adult
@@ -497,12 +473,8 @@ export function GuardianPassBuilderClient({
             {saving
               ? 'Linking & Saving...'
               : guardianPass
-                ? isGerman
-                  ? 'Update Muttizettel'
-                  : 'Update Guardian Pass'
-                : isGerman
-                  ? 'Save & Link Muttizettel'
-                  : 'Save & Link Guardian Pass'}
+                ? 'Update Guardian Pass'
+                : 'Save & Link Guardian Pass'}
           </button>
 
           {guardianPass && (
@@ -513,7 +485,7 @@ export function GuardianPassBuilderClient({
               className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-60"
             >
               <Download className="h-4 w-4" />
-              {isGerman ? 'Download Muttizettel PDF' : 'Download Guardian Pass PDF'}
+              Download Guardian Pass PDF
             </button>
           )}
         </div>

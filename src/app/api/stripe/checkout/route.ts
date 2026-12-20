@@ -161,7 +161,7 @@ export async function POST(request: Request) {
       zero_fee_tickets_remaining: number;
     } | null;
 
-    const currency = (event.currency || 'EUR').toUpperCase();
+    const currency = (event.currency || 'USD').toUpperCase();
     const rawSubtotalCents = tier.price_cents * quantity;
 
     let effectiveTotalCents = rawSubtotalCents;
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // Free ticket instant issuance (0€ checkout without Stripe redirect)
+    // Free ticket instant issuance ($0 checkout without Stripe redirect)
     if (effectiveTotalCents === 0) {
       if (appliedPromo) {
         const { data: redeemed } = await admin.rpc('redeem_promo_code', {

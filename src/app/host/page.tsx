@@ -5,7 +5,7 @@ import { EcosystemFooter } from '@/components/home/EcosystemFooter';
 export const metadata: Metadata = {
   title: 'Host Event — Organizer Launchpad',
   description:
-    'Launch your event drop on Lemon Music Group. Simple capacity-based fees (1–99 tickets: €1/$1 flat, 100+ tickets: 2% from ticket #1), 2–7 day Stripe Connect payouts, Door QR Scanner, and Global Digital Guardian Pass / Muttizettel.',
+    'Launch your event drop on Lemon Music Group. Simple capacity-based fees (1–99 tickets: $1 flat, 100+ tickets: 2% from ticket #1), 2–7 day Stripe Connect payouts, Door QR Scanner, and Global Digital Guardian Pass.',
 };
 
 export default function HostPage() {

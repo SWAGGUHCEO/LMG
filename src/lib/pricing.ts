@@ -3,11 +3,11 @@
  * and buyer pass-through calculations (100% client- & server-safe).
  *
  * Rules:
- * - Free tickets (unitPriceCents === 0): €0 / $0
- * - Events with 1–99 total listed paid tickets: flat €1.00 / $1.00 (100 cents) per paid ticket
+ * - Free tickets (unitPriceCents === 0): $0
+ * - Events with 1–99 total listed paid tickets: flat $1.00 (100 cents) per paid ticket
  * - Events with 100+ total listed paid tickets: 2% per paid ticket from ticket #1
  * - Buyer pass-through (default true): buyer covers platform + payment processing fee
- *   so organizer nets 100% of ticket face value (€0 cost to organizer).
+ *   so organizer nets 100% of ticket face value ($0 cost to organizer).
  */
 
 export const VOLUME_CAPACITY_THRESHOLD = 100;
@@ -43,8 +43,8 @@ export interface OrderFeeBreakdown {
   platformFeeLabel: string;
 }
 
-export function formatFeeMoney(cents: number, currency = 'EUR'): string {
-  if (cents <= 0) return '€0.00';
+export function formatFeeMoney(cents: number, currency = 'USD'): string {
+  if (cents <= 0) return '$0.00';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: currency.toUpperCase(),
@@ -71,7 +71,7 @@ export function getCapacityFeeSummary(totalPaidCapacity: number): CapacityFeeSum
     return {
       totalPaidCapacity: 0,
       tier: 'free',
-      badgeText: 'Free Event Rate: €0 / $0 per ticket',
+      badgeText: 'Free Event Rate: $0 per ticket',
       shortLabel: 'Free Entry',
     };
   }
@@ -88,8 +88,8 @@ export function getCapacityFeeSummary(totalPaidCapacity: number): CapacityFeeSum
   return {
     totalPaidCapacity: safeCap,
     tier: 'standard_flat',
-    badgeText: 'Standard Rate: €1 / $1 per ticket',
-    shortLabel: 'Standard Flat Fee (€1 / $1)',
+    badgeText: 'Standard Rate: $1 per ticket',
+    shortLabel: 'Standard Flat Fee ($1)',
   };
 }
 
@@ -136,7 +136,7 @@ export function calculateOrderFeeBreakdown(params: {
       organizerNetBeforeStripeCents: 0,
       billableTickets: 0,
       passFeesToBuyer,
-      platformFeeLabel: 'Free Entry (€0 / $0)',
+      platformFeeLabel: 'Free Entry ($0)',
     };
   }
 
@@ -162,10 +162,10 @@ export function calculateOrderFeeBreakdown(params: {
       ? '0% Fee Credit Applied'
       : rateTier === 'volume_2pct'
         ? 'Platform Fee (2% · 100+ Event Rate)'
-        : 'Platform Fee (Standard €1 / $1)';
+        : 'Platform Fee (Standard $1)';
 
   if (passFeesToBuyer) {
-    // Gross-up Stripe card fee so organizer retains 100% of subtotalCents (€0 cost to organizer)
+    // Gross-up Stripe card fee so organizer retains 100% of subtotalCents ($0 cost to organizer)
     const grossTotalCents = Math.ceil(
       (subtotalCents + platformFeeCents + STRIPE_FIXED_CENTS) / (1 - STRIPE_PERCENT_RATE)
     );

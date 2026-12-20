@@ -1,6 +1,6 @@
 /**
  * Single editable source of truth for Lemon Music Group STUDIO positioning,
- * Selected Proof & Brand Psychology Teardowns, and High-Ticket Offer Anchors.
+ * Selected Proof & Brand Psychology Teardowns, and the 3 Fixed Async Bundles ($99 / $249 / $289).
  *
  * To replace any placeholder proof or outcome metric, edit this file directly.
  */
@@ -56,7 +56,7 @@ export const STUDIO_SERVICES: StudioServiceItem[] = [
     num: '02',
     title: 'Executive Production',
     description:
-      'Audio direction, music curation, and hands-on project leadership from concept to release.',
+      'Audio direction, music curation, and structured release blueprints from concept to launch.',
   },
   {
     num: '03',
@@ -86,7 +86,7 @@ export const STUDIO_PROOFS: StudioProofTeardown[] = [
       'Strong music buried inside safe category aesthetics—audiences scrolled past in under a second without encoding a distinct identity.',
     fix: 'Stripped competing visual noise, locked a single high-contrast color and typography code, and rebuilt the release narrative around scarcity and direct fan ownership.',
     outcome:
-      '[Editable Metric Slot: e.g. +3.4× release-week saves & 100% sell-through on debut drop]',
+      '[Editable Metric Slot: e.g. +3.4x release-week saves & 100% sell-through on debut drop]',
     isPlaceholderMetric: true,
   },
   {
@@ -101,20 +101,20 @@ export const STUDIO_PROOFS: StudioProofTeardown[] = [
     },
     after: {
       label: 'AFTER',
-      caption: 'Sharp editorial positioning with selective high-ticket offer anchors.',
+      caption: 'Sharp editorial positioning with clear fixed-scope bundles.',
       imageUrl: null,
     },
     problem:
       'Prospects treated the brand as interchangeable because every touchpoint explained features instead of signaling taste and category authority.',
-    fix: 'Restructured homepage hierarchy, eliminated cognitive friction, and introduced clear fixed-scope pricing anchors paired with direct qualification.',
+    fix: 'Restructured homepage hierarchy, eliminated cognitive friction, and introduced clear fixed-scope bundles paired with direct qualification.',
     outcome:
-      '[Editable Metric Slot: e.g. 2.2× average project value within 60 days of relaunch]',
+      '[Editable Metric Slot: e.g. 2.2x conversion lift within 60 days of relaunch]',
     isPlaceholderMetric: true,
   },
   {
     id: 'proof-03',
     code: 'CASE 03',
-    category: 'Executive Production & Live Drop',
+    category: 'Release Rollout & Live Drop',
     clientLabel: 'Nightlife Collective / Live Event IP',
     before: {
       label: 'BEFORE',
@@ -127,7 +127,7 @@ export const STUDIO_PROOFS: StudioProofTeardown[] = [
       imageUrl: null,
     },
     problem:
-      'Event hype collapsed at checkout because generic ticketing pages diluted status and created friction for underage/guardian compliance at the door.',
+      'Event hype collapsed at checkout because generic ticketing pages diluted status and created friction for age and guardian checks at the door.',
     fix: 'Engineered an owned editorial drop page, built-in compliance flow, and scannable PDF passes—turning the ticket itself into a cultural artifact.',
     outcome:
       '[Editable Metric Slot: e.g. Sold out in 48 hours · 98% net ticket revenue retained]',
@@ -137,39 +137,57 @@ export const STUDIO_PROOFS: StudioProofTeardown[] = [
 
 export const STUDIO_OFFERS: StudioOfferAnchor[] = [
   {
-    id: 'offer-audit',
-    badge: '01 / FIXED SCOPE',
-    title: 'Signal & Perception Audit',
-    price: '€2,500',
-    cadence: 'Fixed · 7-day turnaround',
+    id: 'bundle-audit',
+    badge: '01 / SIGNAL AUDIT',
+    title: 'Brand & Release Audit',
+    price: '$99',
+    cadence: 'Fixed · 48-hour async PDF delivery',
     summary:
-      'A forensic teardown of your brand signal, audience perception, and conversion friction—delivered as an actionable positioning blueprint.',
+      'A sharp written teardown of your brand signal, profiles, and audience perception—delivered asynchronously with immediate fixes you can execute this week.',
     deliverables: [
-      'Full visual, sonic & messaging perception audit',
-      'Psychological friction teardown across web & socials',
-      'Concrete 90-day positioning & rollout blueprint',
-      '1-on-1 executive review session with Kingsley Poku',
+      'Written perception audit of Instagram, DSPs & web presence',
+      'Top 5 psychological friction fixes to stop scroll drop-off',
+      'Headline, artist/brand bio & positioning angle rewrites',
+      'Actionable 14-day release & content execution checklist',
     ],
-    ctaLabel: 'Book Audit (€2,500)',
-    inquiryValue: 'Signal & Perception Audit (€2,500 fixed)',
+    ctaLabel: 'Order Audit ($99)',
+    inquiryValue: 'Brand & Release Audit ($99)',
     featured: false,
   },
   {
-    id: 'offer-architecture',
-    badge: '02 / LIMITED QUARTERLY SLOTS',
-    title: 'Full Creative Direction & Brand Architecture',
-    price: 'From €5,000',
-    cadence: 'Project or quarterly retainer',
+    id: 'bundle-direction',
+    badge: '02 / RELEASE IDENTITY',
+    title: 'Release Direction & Rollout Kit',
+    price: '$249',
+    cadence: 'Fixed · 5-day async delivery',
     summary:
-      'End-to-end creative direction, executive production, and brand psychology for artists and companies building unmistakable cultural presence.',
+      'Complete visual direction and rollout architecture for your next single, EP, or product drop—built for instant recognition with zero calls required.',
     deliverables: [
-      'Complete visual identity & editorial art direction',
-      'Executive audio/music & campaign leadership',
-      'Conversion-engineered web & drop architecture',
-      'Direct creative partnership across the full release cycle',
+      'Everything included in the Brand & Release Audit ($99)',
+      'Custom visual moodboard, color palette & typography system',
+      'Cover art creative brief + 3 social asset layout templates',
+      '30-day rollout blueprint with teaser hooks & release sequence',
     ],
-    ctaLabel: 'Apply for Quarter Slot',
-    inquiryValue: 'Full Creative Direction & Brand Architecture (From €5,000)',
+    ctaLabel: 'Order Direction Kit ($249)',
+    inquiryValue: 'Release Direction & Rollout Kit ($249)',
+    featured: false,
+  },
+  {
+    id: 'bundle-complete',
+    badge: '03 / COMPLETE BUNDLE',
+    title: 'Full Brand, Rollout & Conversion Kit',
+    price: '$289',
+    cadence: 'Fixed · Priority 5-day async delivery',
+    summary:
+      'Our all-in-one async creative direction, brand psychology copywriting, and drop conversion system—everything required to launch with unmistakable authority.',
+    deliverables: [
+      'Everything included in the Release Direction & Rollout Kit ($249)',
+      'Complete copywriting kit (bio, press blurb & landing page copy)',
+      'Event drop or release page layout & pricing tier blueprint',
+      'Priority async revision round on your finalized launch assets',
+    ],
+    ctaLabel: 'Order Complete Bundle ($289)',
+    inquiryValue: 'Full Brand, Rollout & Conversion Kit ($289)',
     featured: true,
   },
 ];

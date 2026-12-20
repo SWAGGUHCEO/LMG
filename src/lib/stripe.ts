@@ -31,9 +31,9 @@ export function getStripe(): Stripe | null {
 
 /**
  * Capacity-based Lemon Music Group fee calculator delegating to `src/lib/pricing.ts`.
- * - 1–99 total paid event capacity: €1 / $1 flat per paid ticket
+ * - 1–99 total paid event capacity: $1 flat per paid ticket
  * - 100+ total paid event capacity: 2% per paid ticket from ticket #1
- * - Free tickets: €0 / $0
+ * - Free tickets: $0
  */
 export function calculatePlatformFeeCents(params: {
   unitPriceCents: number;
@@ -45,7 +45,7 @@ export function calculatePlatformFeeCents(params: {
   return calculateOrderFeeBreakdown(params);
 }
 
-export function formatMoney(cents: number, currency = 'EUR'): string {
+export function formatMoney(cents: number, currency = 'USD'): string {
   if (cents === 0) return 'FREE';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',

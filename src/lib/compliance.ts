@@ -5,9 +5,8 @@ export interface CountryConfig {
   label: string;
   shortLabel: string;
   defaultCountryName: string;
-  defaultCurrency: 'EUR' | 'USD' | 'GBP';
+  defaultCurrency: 'USD' | 'GBP';
   adultCompanionAge: 18 | 21;
-  usesMuttizettel: boolean;
   withdrawalLaw: 'DE_EU' | 'UK_US';
 }
 
@@ -26,24 +25,13 @@ export interface AgePolicyPreset {
 
 export const COUNTRY_OPTIONS: CountryConfig[] = [
   {
-    code: 'DE',
-    label: 'Germany (DE — § 5 JuSchG)',
-    shortLabel: 'DE',
-    defaultCountryName: 'Germany',
-    defaultCurrency: 'EUR',
-    adultCompanionAge: 18,
-    usesMuttizettel: true,
-    withdrawalLaw: 'DE_EU',
-  },
-  {
-    code: 'AT_CH',
-    label: 'Austria / Switzerland (AT/CH)',
-    shortLabel: 'AT/CH',
-    defaultCountryName: 'Austria',
-    defaultCurrency: 'EUR',
-    adultCompanionAge: 18,
-    usesMuttizettel: false,
-    withdrawalLaw: 'DE_EU',
+    code: 'US',
+    label: 'United States (US)',
+    shortLabel: 'US',
+    defaultCountryName: 'United States',
+    defaultCurrency: 'USD',
+    adultCompanionAge: 21,
+    withdrawalLaw: 'UK_US',
   },
   {
     code: 'UK',
@@ -52,27 +40,33 @@ export const COUNTRY_OPTIONS: CountryConfig[] = [
     defaultCountryName: 'United Kingdom',
     defaultCurrency: 'GBP',
     adultCompanionAge: 18,
-    usesMuttizettel: false,
     withdrawalLaw: 'UK_US',
   },
   {
-    code: 'US',
-    label: 'United States (US)',
-    shortLabel: 'US',
-    defaultCountryName: 'United States',
+    code: 'DE',
+    label: 'Germany (DE — Youth Protection Law)',
+    shortLabel: 'DE',
+    defaultCountryName: 'Germany',
     defaultCurrency: 'USD',
-    adultCompanionAge: 21,
-    usesMuttizettel: false,
-    withdrawalLaw: 'UK_US',
+    adultCompanionAge: 18,
+    withdrawalLaw: 'DE_EU',
+  },
+  {
+    code: 'AT_CH',
+    label: 'Austria / Switzerland (AT/CH)',
+    shortLabel: 'AT/CH',
+    defaultCountryName: 'Austria',
+    defaultCurrency: 'USD',
+    adultCompanionAge: 18,
+    withdrawalLaw: 'DE_EU',
   },
   {
     code: 'INTL',
     label: 'EU / International',
-    shortLabel: 'EU / INTL',
+    shortLabel: 'INTL',
     defaultCountryName: 'International',
-    defaultCurrency: 'EUR',
+    defaultCurrency: 'USD',
     adultCompanionAge: 18,
-    usesMuttizettel: false,
     withdrawalLaw: 'DE_EU',
   },
 ];
@@ -82,7 +76,7 @@ export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]
     {
       code: 'de_18_only',
       countryCode: 'DE',
-      label: '18+ Only (§ 5 JuSchG)',
+      label: '18+ Only (Youth Protection Law)',
       shortBadge: '18+ · DE',
       minAge: 18,
       adultAge: 18,
@@ -90,33 +84,33 @@ export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]
       guardianMandatoryBelowAge: 0,
       curfewTime: null,
       description:
-        'Strict 18+ admission under German youth protection law. Valid government photo ID required at entry.',
+        'Strict 18+ admission under local youth protection law. Valid government photo ID required at entry.',
     },
     {
       code: 'de_16_curfew_muttizettel',
       countryCode: 'DE',
-      label: '16+ (until 24:00 without guardian / later with Muttizettel)',
-      shortBadge: '16+ · § 5 JuSchG',
+      label: '16+ (until midnight without guardian / later with Guardian Pass)',
+      shortBadge: '16+ · Guardian Pass',
       minAge: 16,
       adultAge: 18,
       allowMinorWithGuardian: true,
       guardianMandatoryBelowAge: 0,
       curfewTime: '24:00',
       description:
-        '16–17 year olds admitted until 24:00 without a guardian, or past 24:00 with a signed § 5 JuSchG Muttizettel and linked 18+ adult companion.',
+        '16–17 year olds admitted until midnight without a guardian, or past midnight with a signed Digital Guardian Pass and linked 18+ adult companion.',
     },
     {
       code: 'de_under16_guardian_only',
       countryCode: 'DE',
-      label: 'Under 16 (strictly with parent or 18+ guardian / Muttizettel)',
-      shortBadge: 'U16 · Muttizettel',
+      label: 'Under 16 (strictly with parent or 18+ guardian / Guardian Pass)',
+      shortBadge: 'U16 · Guardian Pass',
       minAge: 0,
       adultAge: 18,
       allowMinorWithGuardian: true,
       guardianMandatoryBelowAge: 16,
       curfewTime: '24:00',
       description:
-        'Under-16 guests require a parent or an 18+ designated guardian (Muttizettel) at all times. 16–17 year olds require a Muttizettel past 24:00.',
+        'Under-16 guests require a parent or an 18+ designated guardian (Digital Guardian Pass) at all times. 16–17 year olds require a Guardian Pass past midnight.',
     },
   ],
   AT_CH: [
@@ -135,7 +129,7 @@ export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]
     {
       code: 'atch_16_curfew_guardian',
       countryCode: 'AT_CH',
-      label: '16+ (24:00 curfew / Guardian Pass for late stay)',
+      label: '16+ (midnight curfew / Guardian Pass for late stay)',
       shortBadge: '16+ · Guardian Pass',
       minAge: 16,
       adultAge: 18,
@@ -319,7 +313,7 @@ export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]
 
 export function normalizeCountryCode(value?: string | null): EventCountryCode {
   const upper = (value || '').trim().toUpperCase();
-  if (upper === 'DE' || upper === 'GERMANY' || upper === 'DEUTSCHLAND') return 'DE';
+  if (upper === 'DE' || upper === 'GERMANY') return 'DE';
   if (
     upper === 'AT_CH' ||
     upper === 'AT' ||
@@ -349,7 +343,7 @@ export function getAgePolicy(
   fallbackMinAge = 18
 ): AgePolicyPreset {
   const normalized = normalizeCountryCode(countryCode);
-  const presets = AGE_POLICIES_BY_COUNTRY[normalized] || AGE_POLICIES_BY_COUNTRY.DE;
+  const presets = AGE_POLICIES_BY_COUNTRY[normalized] || AGE_POLICIES_BY_COUNTRY.US;
 
   if (agePolicyCode) {
     const exact = presets.find((p) => p.code === agePolicyCode);
@@ -360,7 +354,6 @@ export function getAgePolicy(
     }
   }
 
-  // Fallback mapping for legacy events that only stored min_age
   if (fallbackMinAge >= 21) {
     return AGE_POLICIES_BY_COUNTRY.US[0];
   }
@@ -371,7 +364,10 @@ export function getAgePolicy(
     return presets.find((p) => p.minAge === 16) || presets[0];
   }
   if (fallbackMinAge > 0) {
-    return presets.find((p) => p.minAge <= fallbackMinAge && p.allowMinorWithGuardian) || presets[presets.length - 1];
+    return (
+      presets.find((p) => p.minAge <= fallbackMinAge && p.allowMinorWithGuardian) ||
+      presets[presets.length - 1]
+    );
   }
   return presets[presets.length - 1];
 }
@@ -391,8 +387,8 @@ export function getCheckoutLegalNotice(
 
   if (config.withdrawalLaw === 'DE_EU') {
     return {
-      title: 'Statutory Withdrawal Exclusion (§ 312g Abs. 2 Nr. 9 BGB / EU CRD)',
-      body: 'For dated leisure and live event tickets, the statutory 14-day right of withdrawal (Widerrufsrecht) does not apply pursuant to § 312g Abs. 2 Nr. 9 BGB and Article 16(l) of the EU Consumer Rights Directive. Every ticket purchase is binding upon payment.',
+      title: 'EU / Dated-Event Statutory Withdrawal Exclusion',
+      body: 'Under European Union consumer protection law for dated leisure and live event tickets (Article 16(l) EU Consumer Rights Directive), the statutory 14-day right of withdrawal does not apply. Every ticket purchase is binding upon payment confirmation.',
       organizerRefundNote: trimmedRefund,
     };
   }
@@ -448,10 +444,7 @@ export function getTicketComplianceBadge(params: {
         badge: `U18 — GUARDIAN LINKED: ${compName}`,
         shortBadge: 'U18 — GUARDIAN LINKED',
         tone: 'linked',
-        detail:
-          country === 'DE'
-            ? `Linked § 5 JuSchG companion: ${compName}. Present signed Muttizettel + original IDs at entry.`
-            : `Linked adult companion: ${compName}. Present signed Guardian Pass + photo IDs at entry.`,
+        detail: `Linked adult companion: ${compName}. Present signed Guardian Pass + original government photo IDs at entry.`,
         isMinor: true,
       };
     }
@@ -462,13 +455,11 @@ export function getTicketComplianceBadge(params: {
       (mandatoryBelow > 0 && age !== null && age < mandatoryBelow)
     ) {
       return {
-        badge: country === 'DE' ? 'U18 — MUTTIZETTEL REQUIRED' : 'U18 — GUARDIAN PASS REQUIRED',
-        shortBadge: country === 'DE' ? 'MUTTIZETTEL REQUIRED' : 'GUARDIAN REQUIRED',
+        badge: 'U18 — GUARDIAN PASS REQUIRED',
+        shortBadge: 'GUARDIAN REQUIRED',
         tone: 'warning',
         detail:
-          country === 'DE'
-            ? 'No Muttizettel linked yet. Under-16 admission or stay past 24:00 requires a completed § 5 JuSchG Muttizettel with an 18+ companion.'
-            : 'No Digital Guardian Pass linked yet. Complete the Parental Consent & Adult Companion form before entry.',
+          'No Digital Guardian Pass linked yet. Complete the Parental Consent & Adult Companion form before venue entry.',
         isMinor: true,
       };
     }
@@ -478,19 +469,17 @@ export function getTicketComplianceBadge(params: {
         badge: `U18 — ${curfew} CURFEW`,
         shortBadge: `U18 — ${curfew} CURFEW`,
         tone: 'curfew',
-        detail:
-          country === 'DE'
-            ? `Unaccompanied 16–17 admission ends at ${curfew} (§ 5 JuSchG). Complete Muttizettel to stay later with an 18+ companion.`
-            : `Youth curfew applies at ${curfew} without a linked adult companion.`,
+        detail: `Unaccompanied youth admission ends at ${curfew}. Complete the Digital Guardian Pass to stay later with a linked ${policy.adultAge}+ companion.`,
         isMinor: true,
       };
     }
 
     return {
-      badge: country === 'DE' ? 'U18 — MUTTIZETTEL READY' : 'U18 — GUARDIAN PASS READY',
+      badge: 'U18 — GUARDIAN PASS READY',
       shortBadge: 'U18 — GUARDIAN PASS',
       tone: 'curfew',
-      detail: 'Minor ticket holder. Complete the Digital Guardian Pass if accompanied by an authorized adult.',
+      detail:
+        'Minor ticket holder. Complete the Digital Guardian Pass if accompanied by an authorized adult.',
       isMinor: true,
     };
   }
@@ -532,10 +521,6 @@ export function getTicketComplianceBadge(params: {
   };
 }
 
-export function getGuardianDocumentTitle(countryCode?: string | null): string {
-  const normalized = normalizeCountryCode(countryCode);
-  if (normalized === 'DE') {
-    return 'Digital Muttizettel (§ 5 JuSchG)';
-  }
+export function getGuardianDocumentTitle(): string {
   return 'Digital Guardian Pass & Parental Consent';
 }

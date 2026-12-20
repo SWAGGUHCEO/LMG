@@ -72,7 +72,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
   const supportsGuardianPass = Boolean(
     event.guardian_pass_enabled || policy.allowMinorWithGuardian
   );
-  const guardianDocTitle = getGuardianDocumentTitle(event.country_code);
+  const guardianDocTitle = getGuardianDocumentTitle();
 
   const ageOnEventDate = buyerDob ? calculateAgeOnDate(buyerDob, event.event_date) : null;
   const failsAgeCheck =
@@ -473,7 +473,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                   </p>
                 )}
 
-                {/* Minor / Digital Guardian Pass / Muttizettel Toggle */}
+                {/* Minor / Digital Guardian Pass Toggle */}
                 {supportsGuardianPass && (
                   <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-ink bg-pinksoft/55 p-3 text-xs text-ink">
                     <input
@@ -486,7 +486,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                     <span>
                       <span className="flex items-center gap-1 font-bold text-ink">
                         <FileCheck2 className="h-3.5 w-3.5 text-pinkbg" />
-                        Ticket holder is a minor (Digital Guardian Pass / Muttizettel required)
+                        Ticket holder is a minor (Digital Guardian Pass required)
                       </span>
                       <span className="mt-0.5 block text-[11px] text-muted">
                         Unlocks the {guardianDocTitle} builder right after checkout to link an{' '}

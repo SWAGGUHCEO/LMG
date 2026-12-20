@@ -91,9 +91,7 @@ export async function POST(request: Request) {
           parentConfirmed: Boolean(guardianPass?.parent_confirmed_at),
           parentPhone: guardianPass?.parent_phone || null,
           idReminder:
-            countryCode === 'DE'
-              ? 'Check original photo IDs (minor & 18+ companion) + signed § 5 JuSchG Muttizettel & parent ID copy per venue policy.'
-              : 'Check original government photo IDs (minor & linked adult companion) + signed Parental Consent PDF.',
+            'Check original government photo IDs (minor & linked adult companion) + signed Parental Consent & Guardian Pass PDF.',
         }
       : null;
 

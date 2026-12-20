@@ -7,11 +7,10 @@ import type { GuardianPassRecord, TicketRecord } from './types';
 function safeWinAnsi(input?: string | null): string {
   if (!input) return '';
   return input
-    .replace(/€/g, 'EUR')
     .replace(/[—–]/g, '-')
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+    .replace(/[^\x20-\x7E]/g, '')
     .trim();
 }
 
@@ -64,9 +63,8 @@ function drawWrappedText(params: {
 }
 
 /**
- * Generates an auto-localized Pink & White editorial A4 PDF:
- * - DE events: German § 1 Abs. 1 Nr. 4 / § 5 JuSchG Muttizettel (Erziehungsbeauftragung)
- * - AT_CH / UK / US / INTL events: International Parental Consent & Adult Companion Authorization
+ * Generates an English Pink & White editorial A4 Parental Consent & Adult Companion Authorization PDF
+ * tailored to the event's country/region age policy and linked companion ticket.
  */
 export async function generateGuardianPassPdfBuffer(params: {
   ticket: TicketRecord;
@@ -74,7 +72,7 @@ export async function generateGuardianPassPdfBuffer(params: {
 }): Promise<Buffer> {
   const { ticket, guardianPass } = params;
   const countryCode = normalizeCountryCode(
-    guardianPass.country_code || ticket.event_country_code || 'DE'
+    guardianPass.country_code || ticket.event_country_code || 'US'
   );
   const countryConfig = getCountryConfig(countryCode);
   const policy = getAgePolicy(
@@ -82,26 +80,24 @@ export async function generateGuardianPassPdfBuffer(params: {
     ticket.event_age_policy_code,
     ticket.event_min_age ?? 16
   );
-  const isGerman = countryCode === 'DE';
 
   const pdfDoc = await PDFDocument.create();
-  const page = pdfDoc.addPage([595, 842]); // Standard A4 portrait
+  const page = pdfDoc.addPage([595, 842]);
   const { width, height } = page.getSize();
 
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontMono = await pdfDoc.embedFont(StandardFonts.CourierBold);
 
-  const pink = rgb(1, 59 / 255, 154 / 255); // #FF3B9A
-  const softPink = rgb(1, 229 / 255, 242 / 255); // #FFE5F2
-  const ink = rgb(17 / 255, 17 / 255, 17 / 255); // #111111
-  const muted = rgb(82 / 255, 82 / 255, 91 / 255); // #52525B
+  const pink = rgb(1, 59 / 255, 154 / 255);
+  const softPink = rgb(1, 229 / 255, 242 / 255);
+  const ink = rgb(17 / 255, 17 / 255, 17 / 255);
+  const muted = rgb(82 / 255, 82 / 255, 91 / 255);
   const white = rgb(1, 1, 1);
 
   const margin = 36;
   const contentW = width - margin * 2;
 
-  // Top Editorial Pink Header Band
   const headerH = 92;
   page.drawRectangle({ x: 0, y: height - headerH, width, height: headerH, color: pink });
   page.drawLine({
@@ -119,9 +115,7 @@ export async function generateGuardianPassPdfBuffer(params: {
     color: white,
   });
 
-  const badgeLabel = isGerman
-    ? '§ 1 ABS. 1 NR. 4 / § 5 JUSCHG'
-    : `DIGITAL GUARDIAN PASS · ${countryConfig.shortLabel}`;
+  const badgeLabel = `DIGITAL GUARDIAN PASS - ${countryConfig.shortLabel}`;
   const badgeW = fontMono.widthOfTextAtSize(safeWinAnsi(badgeLabel), 9) + 18;
   page.drawRectangle({
     x: width - margin - badgeW,
@@ -140,20 +134,15 @@ export async function generateGuardianPassPdfBuffer(params: {
     color: ink,
   });
 
-  const mainTitle = isGerman
-    ? 'ERZIEHUNGSBEAUFTRAGUNG (MUTTIZETTEL)'
-    : 'PARENTAL CONSENT & GUARDIAN AUTHORIZATION';
-  page.drawText(safeWinAnsi(mainTitle), {
+  page.drawText('PARENTAL CONSENT & GUARDIAN AUTHORIZATION', {
     x: margin,
     y: height - 62,
-    size: 17,
+    size: 16.5,
     font: fontBold,
     color: white,
   });
 
-  const subTitle = isGerman
-    ? 'Übertragung von Erziehungsaufgaben gemäß Jugendschutzgesetz (JuSchG)'
-    : `Localized Event Companion Authorization · ${policy.label}`;
+  const subTitle = `Event Companion Delegation & Youth Admission Form - ${policy.label}`;
   page.drawText(safeWinAnsi(subTitle).slice(0, 92), {
     x: margin,
     y: height - 80,
@@ -162,7 +151,6 @@ export async function generateGuardianPassPdfBuffer(params: {
     color: white,
   });
 
-  // Event & QR Reference Card
   const eventBoxY = height - headerH - 118;
   const eventBoxH = 102;
   page.drawRectangle({
@@ -176,7 +164,7 @@ export async function generateGuardianPassPdfBuffer(params: {
   });
 
   const formattedDate = ticket.event_date
-    ? new Date(ticket.event_date).toLocaleDateString(isGerman ? 'de-DE' : 'en-US', {
+    ? new Date(ticket.event_date).toLocaleDateString('en-US', {
         weekday: 'short',
         day: '2-digit',
         month: 'long',
@@ -184,7 +172,7 @@ export async function generateGuardianPassPdfBuffer(params: {
       })
     : 'TBA';
 
-  page.drawText(safeWinAnsi(isGerman ? 'VERANSTALTUNG / EVENT' : 'EVENT & TICKET REFERENCE'), {
+  page.drawText('EVENT & TICKET REFERENCE', {
     x: margin + 14,
     y: eventBoxY + eventBoxH - 18,
     size: 8.5,
@@ -208,23 +196,16 @@ export async function generateGuardianPassPdfBuffer(params: {
       color: ink,
     }
   );
+  page.drawText(safeWinAnsi(`Age Policy: ${policy.label}`).slice(0, 68), {
+    x: margin + 14,
+    y: eventBoxY + eventBoxH - 69,
+    size: 8.8,
+    font: fontBold,
+    color: muted,
+  });
   page.drawText(
     safeWinAnsi(
-      `${isGerman ? 'Altersregel' : 'Age Policy'}: ${policy.label}`
-    ).slice(0, 68),
-    {
-      x: margin + 14,
-      y: eventBoxY + eventBoxH - 69,
-      size: 8.8,
-      font: fontBold,
-      color: muted,
-    }
-  );
-  page.drawText(
-    safeWinAnsi(
-      `${isGerman ? 'Ticket Minderjährige/r' : 'Minor Ticket'}: ${ticket.ticket_code}   |   ${
-        isGerman ? 'Ticket Begleitperson' : 'Companion Ticket'
-      }: ${guardianPass.companion_ticket_code || 'N/A'}`
+      `Minor Ticket: ${ticket.ticket_code}   |   Companion Ticket: ${guardianPass.companion_ticket_code || 'N/A'}`
     ),
     {
       x: margin + 14,
@@ -235,7 +216,6 @@ export async function generateGuardianPassPdfBuffer(params: {
     }
   );
 
-  // Embed QR code pointing to minor's ticket code
   const qrPng = await generateQrBuffer(ticket.ticket_code);
   const qrImg = await pdfDoc.embedPng(qrPng);
   const qrSize = 78;
@@ -316,96 +296,49 @@ export async function generateGuardianPassPdfBuffer(params: {
     return bottomY;
   };
 
-  // Section 1: Minor
   let cursorY = drawSectionBox({
     topY: eventBoxY - 14,
     boxH: 88,
-    heading: isGerman
-      ? '1. MINDERJÄHRIGE PERSON (BESUCHER/IN)'
-      : '1. MINOR ATTENDEE DETAILS',
+    heading: '1. MINOR ATTENDEE DETAILS',
     rows: [
-      {
-        label: isGerman ? 'Vollständiger Name:' : 'Full Legal Name:',
-        value: guardianPass.minor_full_name,
-      },
-      {
-        label: isGerman ? 'Geburtsdatum:' : 'Date of Birth:',
-        value: formatDobDisplay(guardianPass.minor_dob),
-      },
-      {
-        label: isGerman ? 'Wohnanschrift:' : 'Residential Address:',
-        value: guardianPass.minor_address,
-      },
+      { label: 'Full Legal Name:', value: guardianPass.minor_full_name },
+      { label: 'Date of Birth:', value: formatDobDisplay(guardianPass.minor_dob) },
+      { label: 'Residential Address:', value: guardianPass.minor_address },
     ],
   });
 
-  // Section 2: Parent / Legal Guardian
   const parentConfirmedLabel = guardianPass.parent_confirmed_at
-    ? isGerman
-      ? `ONLINE BESTÄTIGT (${new Date(guardianPass.parent_confirmed_at).toLocaleDateString('de-DE')})`
-      : `DIGITALLY CONFIRMED (${new Date(guardianPass.parent_confirmed_at).toLocaleDateString('en-US')})`
-    : isGerman
-      ? 'UNTERSCHRIFT ERFORDERLICH'
-      : 'PARENT SIGNATURE REQUIRED';
+    ? `DIGITALLY CONFIRMED (${new Date(guardianPass.parent_confirmed_at).toLocaleDateString('en-US')})`
+    : 'PARENT SIGNATURE REQUIRED';
 
   cursorY = drawSectionBox({
     topY: cursorY - 12,
     boxH: 106,
-    heading: isGerman
-      ? '2. PERSONENSORGEBERECHTIGTE PERSON (ELTERNTEIL)'
-      : '2. PARENT / LEGAL GUARDIAN',
+    heading: '2. PARENT / LEGAL GUARDIAN',
     badge: parentConfirmedLabel,
     rows: [
-      {
-        label: isGerman ? 'Vollständiger Name:' : 'Full Legal Name:',
-        value: guardianPass.parent_full_name,
-      },
-      {
-        label: isGerman ? 'Notfall-Telefon:' : 'Emergency Phone:',
-        value: guardianPass.parent_phone,
-      },
-      {
-        label: isGerman ? 'Wohnanschrift:' : 'Address:',
-        value: guardianPass.parent_address,
-      },
-      {
-        label: 'E-Mail:',
-        value: guardianPass.parent_email || '-',
-      },
+      { label: 'Full Legal Name:', value: guardianPass.parent_full_name },
+      { label: 'Emergency Phone:', value: guardianPass.parent_phone },
+      { label: 'Address:', value: guardianPass.parent_address },
+      { label: 'Email:', value: guardianPass.parent_email || '-' },
     ],
   });
 
-  // Section 3: Designated Adult Companion
   cursorY = drawSectionBox({
     topY: cursorY - 12,
     boxH: 106,
-    heading: isGerman
-      ? `3. ERZIEHUNGSBEAUFTRAGTE PERSON (${policy.adultAge}+ BEGLEITPERSON)`
-      : `3. DESIGNATED ADULT COMPANION (${policy.adultAge}+)`,
+    heading: `3. DESIGNATED ADULT COMPANION (${policy.adultAge}+)`,
     badge: guardianPass.companion_ticket_code
       ? `TICKET: ${guardianPass.companion_ticket_code}`
       : undefined,
     rows: [
-      {
-        label: isGerman ? 'Vollständiger Name:' : 'Full Legal Name:',
-        value: guardianPass.companion_full_name,
-      },
-      {
-        label: isGerman ? 'Geburtsdatum:' : 'Date of Birth:',
-        value: formatDobDisplay(guardianPass.companion_dob),
-      },
-      {
-        label: isGerman ? 'Verknüpftes Ticket:' : 'Linked Event Ticket:',
-        value: guardianPass.companion_ticket_code || 'Pending Link',
-      },
-      {
-        label: 'E-Mail:',
-        value: guardianPass.companion_email || '-',
-      },
+      { label: 'Full Legal Name:', value: guardianPass.companion_full_name },
+      { label: 'Date of Birth:', value: formatDobDisplay(guardianPass.companion_dob) },
+      { label: 'Linked Event Ticket:', value: guardianPass.companion_ticket_code || 'Pending Link' },
+      { label: 'Email:', value: guardianPass.companion_email || '-' },
     ],
   });
 
-  // Section 4: Legal Declaration & Strict Privacy / Physical ID Notice
   const declTopY = cursorY - 12;
   const declBoxH = 148;
   const declBottomY = declTopY - declBoxH;
@@ -420,24 +353,15 @@ export async function generateGuardianPassPdfBuffer(params: {
     borderWidth: 1.5,
   });
 
-  page.drawText(
-    safeWinAnsi(
-      isGerman
-        ? '4. RECHTLICHE ERKLÄRUNG & EINLASS-HINWEIS (DATENSCHUTZ)'
-        : '4. AUTHORIZATION STATEMENT & VENUE ENTRY PRIVACY NOTICE'
-    ),
-    {
-      x: margin + 12,
-      y: declTopY - 18,
-      size: 9,
-      font: fontMono,
-      color: pink,
-    }
-  );
+  page.drawText('4. AUTHORIZATION STATEMENT & VENUE ENTRY PRIVACY NOTICE', {
+    x: margin + 12,
+    y: declTopY - 18,
+    size: 9,
+    font: fontMono,
+    color: pink,
+  });
 
-  const declarationText = isGerman
-    ? 'Hiermit übertrage ich als Personensorgeberechtigte/r für die oben genannte Veranstaltung die Erziehungsaufgaben im Sinne von § 1 Abs. 1 Nr. 4 JuSchG an die unter Punkt 3 genannte volljährige Begleitperson. Ich kenne die Begleitperson persönlich, halte sie für ausreichend reif und zuverlässig, und bin während der Veranstaltung telefonisch erreichbar. Der/die Minderjährige erscheint gemeinsam mit der Begleitperson und verlässt die Veranstaltung gemeinsam mit ihr.'
-    : `As parent or legal guardian of the minor named above, I authorize the designated ${policy.adultAge}+ adult companion named in Section 3 to accompany, supervise, and remain responsible for the minor throughout the above event in accordance with local venue policies and applicable law. I confirm I am reachable at the emergency phone number listed above for the duration of the event.`;
+  const declarationText = `As parent or legal guardian of the minor named above, I delegate supervision and authorize the designated ${policy.adultAge}+ adult companion named in Section 3 to accompany, supervise, and remain responsible for the minor throughout the above event in accordance with local youth protection laws and venue policies. I confirm I am personally reachable at the emergency phone number listed above for the duration of the event and that both attendees will arrive and depart together.`;
 
   let textY = drawWrappedText({
     page,
@@ -451,9 +375,8 @@ export async function generateGuardianPassPdfBuffer(params: {
     color: ink,
   });
 
-  const privacyText = isGerman
-    ? 'DATENSCHUTZ & AUSWEISKONTROLLE: Es wurden keine Ausweiskopien auf Lemon Music Group hochgeladen oder gespeichert. Bitte beim Einlass vorlegen: (1) dieses ausgefüllte und unterschriebene Formular, (2) Original-Lichtbildausweise der minderjährigen und der volljährigen Person, (3) Ausweiskopie des unterschreibenden Elternteils zur Unterschriftsprüfung gemäß Hausrecht.'
-    : 'PRIVACY & PHYSICAL ID CHECK: No ID card images were uploaded to or stored by Lemon Music Group. At venue entry, present: (1) this signed authorization form, (2) original government photo IDs for both the minor and the linked adult companion, and (3) any parent verification required by local law or venue policy.';
+  const privacyText =
+    'PRIVACY & PHYSICAL ID CHECK: No ID card images were uploaded to or stored by Lemon Music Group. At venue entry, present: (1) this signed authorization form, (2) original government photo IDs for both the minor and the linked adult companion, and (3) any parent verification required by local law or venue policy.';
 
   textY -= 4;
   drawWrappedText({
@@ -468,7 +391,6 @@ export async function generateGuardianPassPdfBuffer(params: {
     color: ink,
   });
 
-  // Section 5: Dual Signature Lines
   const sigLineY = declBottomY - 52;
   const colW = (contentW - 24) / 2;
 
@@ -478,20 +400,13 @@ export async function generateGuardianPassPdfBuffer(params: {
     thickness: 1.2,
     color: ink,
   });
-  page.drawText(
-    safeWinAnsi(
-      isGerman
-        ? 'Ort, Datum & Unterschrift Elternteil / Erziehungsberechtigte/r'
-        : 'Place, Date & Signature of Parent / Legal Guardian'
-    ),
-    {
-      x: margin,
-      y: sigLineY - 13,
-      size: 8,
-      font: fontBold,
-      color: muted,
-    }
-  );
+  page.drawText('Place, Date & Signature of Parent / Legal Guardian', {
+    x: margin,
+    y: sigLineY - 13,
+    size: 8,
+    font: fontBold,
+    color: muted,
+  });
 
   const rightColX = margin + colW + 24;
   page.drawLine({
@@ -500,25 +415,17 @@ export async function generateGuardianPassPdfBuffer(params: {
     thickness: 1.2,
     color: ink,
   });
-  page.drawText(
-    safeWinAnsi(
-      isGerman
-        ? `Ort, Datum & Unterschrift Begleitperson (${policy.adultAge}+)`
-        : `Place, Date & Signature of Adult Companion (${policy.adultAge}+)`
-    ),
-    {
-      x: rightColX,
-      y: sigLineY - 13,
-      size: 8,
-      font: fontBold,
-      color: muted,
-    }
-  );
+  page.drawText(`Place, Date & Signature of Adult Companion (${policy.adultAge}+)`, {
+    x: rightColX,
+    y: sigLineY - 13,
+    size: 8,
+    font: fontBold,
+    color: muted,
+  });
 
-  // Footer
   page.drawText(
     safeWinAnsi(
-      `Generated by Lemon Music Group (lemonmusicgroup.com)  ·  Minor Ticket: ${ticket.ticket_code}  ·  No ID photos stored online`
+      `Generated by Lemon Music Group (lemonmusicgroup.com)  -  Minor Ticket: ${ticket.ticket_code}  -  No ID photos stored online`
     ),
     {
       x: margin,

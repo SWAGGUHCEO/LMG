@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { normalizeCountryCode } from '@/lib/compliance';
 import { getTicketByCode } from '@/lib/events-data';
 import { generateGuardianPassPdfBuffer } from '@/lib/guardian-pdf';
 import type { GuardianPassRecord } from '@/lib/types';
@@ -23,11 +22,7 @@ export async function GET(
     guardianPass: ticket.guardian_pass,
   });
 
-  const isGerman =
-    normalizeCountryCode(ticket.guardian_pass.country_code || ticket.event_country_code) === 'DE';
-  const filename = isGerman
-    ? `lemon-muttizettel-${ticket.ticket_code}.pdf`
-    : `lemon-guardian-pass-${ticket.ticket_code}.pdf`;
+  const filename = `lemon-guardian-pass-${ticket.ticket_code}.pdf`;
 
   return new NextResponse(new Uint8Array(pdfBuffer), {
     status: 200,
@@ -65,11 +60,7 @@ export async function POST(
       guardianPass: gp,
     });
 
-    const isGerman =
-      normalizeCountryCode(gp.country_code || ticket.event_country_code) === 'DE';
-    const filename = isGerman
-      ? `lemon-muttizettel-${ticket.ticket_code}.pdf`
-      : `lemon-guardian-pass-${ticket.ticket_code}.pdf`;
+    const filename = `lemon-guardian-pass-${ticket.ticket_code}.pdf`;
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,

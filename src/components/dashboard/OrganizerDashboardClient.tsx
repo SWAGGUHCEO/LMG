@@ -98,11 +98,11 @@ export function OrganizerDashboardClient({
   const [eventDate, setEventDate] = useState(searchParams.get('date') || '2027-01-24');
   const [doorsTime, setDoorsTime] = useState('22:00');
   const [venueName, setVenueName] = useState(searchParams.get('venue') || '');
-  const [city, setCity] = useState('Berlin');
-  const [countryCode, setCountryCode] = useState<EventCountryCode>('DE');
-  const [country, setCountry] = useState('Germany');
-  const [currency, setCurrency] = useState<'EUR' | 'USD' | 'GBP'>('EUR');
-  const [agePolicyCode, setAgePolicyCode] = useState<string>('de_18_only');
+  const [city, setCity] = useState('New York');
+  const [countryCode, setCountryCode] = useState<EventCountryCode>('US');
+  const [country, setCountry] = useState('United States');
+  const [currency, setCurrency] = useState<'USD' | 'GBP'>('USD');
+  const [agePolicyCode, setAgePolicyCode] = useState<string>('us_21_only');
   const [maxMinorsPerAdult, setMaxMinorsPerAdult] = useState<number>(1);
   const [refundPolicySummary, setRefundPolicySummary] = useState<string>('');
   const [passFeesToBuyer, setPassFeesToBuyer] = useState<boolean>(true);
@@ -191,7 +191,7 @@ export function OrganizerDashboardClient({
       sum + ev.ticket_tiers.reduce((tSum, t) => tSum + t.quantity_sold * t.price_cents, 0),
     0
   );
-  const displayCurrency = events[0]?.currency || 'EUR';
+  const displayCurrency = events[0]?.currency || 'USD';
   const estimatedFeesCents = events.reduce((sum, ev) => {
     if (ev.pass_fees_to_buyer !== false) return sum;
     const evPaidCapacity = calculateTotalPaidCapacity(ev.ticket_tiers);
@@ -283,9 +283,9 @@ export function OrganizerDashboardClient({
     setDoorsTime(ev.doors_time || '22:00');
     setVenueName(ev.venue_name);
     setCity(ev.city);
-    setCountryCode(ev.country_code || 'DE');
+    setCountryCode(ev.country_code || 'US');
     setCountry(ev.country);
-    setCurrency((ev.currency as 'EUR' | 'USD' | 'GBP') || 'EUR');
+    setCurrency(ev.currency === 'GBP' ? 'GBP' : 'USD');
     const resolvedPolicy = getAgePolicy(ev.country_code, ev.age_policy_code, ev.min_age);
     setAgePolicyCode(resolvedPolicy.code);
     setMaxMinorsPerAdult(ev.max_minors_per_adult || 1);
@@ -314,10 +314,10 @@ export function OrganizerDashboardClient({
     setDescription('');
     setVenueName('');
     setCoverImageUrl('');
-    setCountryCode('DE');
-    setCountry('Germany');
-    setCurrency('EUR');
-    setAgePolicyCode('de_18_only');
+    setCountryCode('US');
+    setCountry('United States');
+    setCurrency('USD');
+    setAgePolicyCode('us_21_only');
     setMaxMinorsPerAdult(1);
     setRefundPolicySummary('');
     setPassFeesToBuyer(true);
@@ -783,7 +783,7 @@ export function OrganizerDashboardClient({
                     </div>
                     <p className="mt-1 text-xs text-muted">
                       Ticket funds settle directly into your bank account in 2–7 days via Stripe
-                      Connect Express (never pooled on the platform). Free (€0) events can publish
+                      Connect Express (never pooled on the platform). Free ($0) events can publish
                       anytime.
                     </p>
                   </>
@@ -923,11 +923,10 @@ export function OrganizerDashboardClient({
                       </label>
                       <select
                         value={currency}
-                        onChange={(e) => setCurrency(e.target.value as 'EUR' | 'USD' | 'GBP')}
+                        onChange={(e) => setCurrency(e.target.value as 'USD' | 'GBP')}
                         aria-label="Ticket currency"
                         className="w-full rounded-xl border-2 border-ink/25 bg-white px-3 py-2.5 text-sm font-semibold text-ink focus:border-pinkbg focus:outline-none"
                       >
-                        <option value="EUR">EUR (€)</option>
                         <option value="USD">USD ($)</option>
                         <option value="GBP">GBP (£)</option>
                       </select>
@@ -942,9 +941,7 @@ export function OrganizerDashboardClient({
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/20 bg-white px-3.5 py-2.5">
                       <div>
                         <p className="text-xs font-bold text-ink">
-                          {countryCode === 'DE'
-                            ? 'Digital Muttizettel (§ 5 JuSchG) Enabled Automatically'
-                            : `Digital Guardian Pass Enabled (${selectedPolicy.adultAge}+ Companion Linking)`}
+                          {`Digital Guardian Pass Enabled (${selectedPolicy.adultAge}+ Companion Linking)`}
                         </p>
                         <p className="text-[11px] text-muted">
                           Buyers can link an adult companion ticket and export a venue-ready
@@ -1097,7 +1094,7 @@ export function OrganizerDashboardClient({
                           ? ` · Platform fee on ${formatMoney(firstPaidTierCents, currency)} ticket: ${formatFeeMoney(samplePerTicketFeeCents, currency)} / ticket${
                               draftFeeSummary.tier === 'volume_2pct' ? ' (2% from ticket #1)' : ''
                             }`
-                          : ' · Free tickets are always €0 / $0'}
+                          : ' · Free tickets are always $0'}
                       </p>
                     </div>
                     <span
@@ -1110,7 +1107,7 @@ export function OrganizerDashboardClient({
                       {draftFeeSummary.tier === 'volume_2pct'
                         ? '2% Rate Active'
                         : draftFeeSummary.tier === 'free'
-                          ? 'Free (€0)'
+                          ? 'Free ($0)'
                           : '1–99 Cap Rate'}
                     </span>
                   </div>
@@ -1188,7 +1185,7 @@ export function OrganizerDashboardClient({
                     />
                     <span>
                       <span className="block font-bold text-ink">
-                        Pass platform &amp; payment fees to ticket buyer (€0 cost to organizer)
+                        Pass platform &amp; payment fees to ticket buyer ($0 cost to organizer)
                       </span>
                       <span className="mt-0.5 block text-[11px] text-muted">
                         {passFeesToBuyer
@@ -1274,7 +1271,7 @@ export function OrganizerDashboardClient({
                         </span>
                         {ev.guardian_pass_enabled && (
                           <span className="rounded-full border border-ink/25 bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
-                            {ev.country_code === 'DE' ? 'Muttizettel Ready' : 'Guardian Pass'}
+                            Guardian Pass
                           </span>
                         )}
                       </div>

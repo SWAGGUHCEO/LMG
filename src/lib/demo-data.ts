@@ -215,7 +215,7 @@ export function generateBrandDiagnosis(
 
   const p3 =
     scalePointMap[targetScale] ||
-    `Direct 1-on-1 Lemon Studio blueprint tailored to scale ${identityType} cleanly.`;
+    `Async Lemon Studio blueprint tailored to scale ${identityType} cleanly.`;
 
   return {
     code: 'DIAG // LMG-3X',
@@ -247,7 +247,7 @@ export const DEMO_EVENTS: EventDrop[] = [
     refund_policy_summary: null,
     pass_fees_to_buyer: true,
     cover_image_url: null,
-    currency: 'EUR',
+    currency: 'USD',
     min_age: 16,
     status: 'published',
     featured: true,
@@ -297,7 +297,7 @@ export const DEMO_EVENTS: EventDrop[] = [
     refund_policy_summary: 'Full refund if event is cancelled or rescheduled.',
     pass_fees_to_buyer: true,
     cover_image_url: null,
-    currency: 'EUR',
+    currency: 'USD',
     min_age: 14,
     status: 'published',
     featured: true,
@@ -411,11 +411,11 @@ export const DEMO_TICKETS: TicketRecord[] = [
       country_code: 'DE',
       minor_full_name: 'Elena Vance',
       minor_dob: '2009-05-14',
-      minor_address: 'Torstraße 112, 10119 Berlin',
+      minor_address: '112 Tor Street, 10119 Berlin',
       parent_full_name: 'Claudia Vance',
       parent_phone: '+49 170 5550199',
       parent_email: 'claudia@vancestudio.co',
-      parent_address: 'Torstraße 112, 10119 Berlin',
+      parent_address: '112 Tor Street, 10119 Berlin',
       parent_confirmation_token: 'demo-confirm-token-01',
       parent_confirmed_at: '2026-12-07T14:20:00.000Z',
       companion_full_name: 'Marcus Solis',

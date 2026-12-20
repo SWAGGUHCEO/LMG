@@ -90,7 +90,7 @@ export async function sendTicketEmail(params: {
       const showGuardianLink = Boolean(
         compliance.isMinor || ticket.event_guardian_pass_enabled || ticket.guardian_pass
       );
-      const guardianLabel = getGuardianDocumentTitle(ticket.event_country_code);
+      const guardianLabel = getGuardianDocumentTitle();
 
       return `
         <div style="background:#FFFFFF;border:2px solid #111111;border-radius:16px;padding:24px;margin-bottom:20px;">
@@ -123,7 +123,7 @@ export async function sendTicketEmail(params: {
             showGuardianLink
               ? `<p style="margin:0 0 16px;font-size:12px;color:#FFFFFF;background:#111111;padding:12px 14px;border-radius:10px;">
                   <strong>${escapeHtml(guardianLabel)}:</strong> ${escapeHtml(compliance.detail)}<br/>
-                  <a href="${guardianUrl}" style="display:inline-block;margin-top:8px;color:#FFE5F2;font-weight:700;text-decoration:underline;">Open Digital Guardian Pass / Muttizettel Builder &rarr;</a>
+                  <a href="${guardianUrl}" style="display:inline-block;margin-top:8px;color:#FFE5F2;font-weight:700;text-decoration:underline;">Open Digital Guardian Pass Builder &rarr;</a>
                 </p>`
               : ''
           }

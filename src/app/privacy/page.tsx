@@ -21,8 +21,7 @@ export default function PrivacyPage() {
       <div className="lmg-card space-y-5 p-6 sm:p-10">
         <h1 className="font-sans text-3xl font-bold text-ink">Privacy Policy</h1>
         <p className="text-sm leading-relaxed text-ink">
-          Controller: Lemon Music Group — Owner: Kingsley Poku (Einzelunternehmen, Germany).
-          Contact:{' '}
+          Controller: Lemon Music Group (Sole Proprietorship, Germany). Contact:{' '}
           <a
             href="mailto:contact@lemonmusicgroup.com"
             className="font-semibold text-pinkbg hover:underline"

@@ -30,7 +30,7 @@ const createEventSchema = z.object({
   curfew_time: z.string().max(20).nullable().optional(),
   refund_policy_summary: z.string().max(400).nullable().optional(),
   pass_fees_to_buyer: z.boolean().default(true),
-  currency: z.enum(['EUR', 'USD', 'GBP']).default('EUR'),
+  currency: z.enum(['USD', 'GBP', 'EUR']).default('USD'),
   min_age: z.number().int().min(0).max(99).optional(),
   cover_image_url: z.string().url().nullable().optional(),
   tiers: z.array(tierSchema).min(1).max(10),
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              'Complete Stripe Express verification (charges & payouts active) before publishing paid events. You can still publish free (€0) events immediately.',
+              'Complete Stripe Express verification (charges & payouts active) before publishing paid events. You can still publish free ($0) events immediately.',
           },
           { status: 403 }
         );

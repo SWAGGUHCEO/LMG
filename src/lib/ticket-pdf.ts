@@ -7,9 +7,8 @@ import type { TicketRecord } from './types';
 function safePdfText(input?: string | null): string {
   if (!input) return '';
   return input
-    .replace(/€/g, 'EUR')
     .replace(/[—–]/g, '-')
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+    .replace(/[^\x20-\x7E]/g, '')
     .trim();
 }
 
@@ -221,11 +220,7 @@ export async function generateTicketPdfBuffer(ticket: TicketRecord): Promise<Buf
   });
   page.drawText(
     compliance.isMinor
-      ? safePdfText(
-          ticket.event_country_code === 'DE'
-            ? 'MINOR ENTRY & MUTTIZETTEL (§ 5 JUSCHG)'
-            : 'MINOR ENTRY & DIGITAL GUARDIAN PASS'
-        )
+      ? 'MINOR ENTRY & DIGITAL GUARDIAN PASS'
       : 'GOVERNMENT PHOTO ID REQUIRED AT ENTRY',
     {
       x: cardX + 32,
@@ -252,9 +247,7 @@ export async function generateTicketPdfBuffer(ticket: TicketRecord): Promise<Buf
   page.drawText(
     safePdfText(
       compliance.isMinor
-        ? ticket.event_country_code === 'DE'
-          ? 'Present signed Muttizettel + original IDs (minor & 18+ companion).'
-          : 'Present signed Guardian Pass + original IDs for both attendees.'
+        ? 'Present signed Guardian Pass + original IDs for both attendees.'
         : 'Legal name & date of birth are verified against physical ID at door.'
     ).slice(0, 64),
     {

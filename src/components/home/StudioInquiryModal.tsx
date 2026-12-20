@@ -6,9 +6,10 @@ import { X, CheckCircle2 } from 'lucide-react';
 import { useSystem } from '@/components/providers/SystemProvider';
 
 const ENGAGEMENT_OPTIONS = [
-  'Signal & Perception Audit (€2,500 fixed)',
-  'Full Creative Direction & Brand Architecture (From €5,000)',
-  'Custom Scope / Retainer',
+  'Brand & Release Audit ($99)',
+  'Release Direction & Rollout Kit ($249)',
+  'Full Brand, Rollout & Conversion Kit ($289)',
+  'Custom Scope',
 ] as const;
 
 export function StudioInquiryModal() {
@@ -123,15 +124,16 @@ export function StudioInquiryModal() {
               </div>
             ) : (
               <div>
-                <h3 className="font-sans text-2xl font-bold text-ink">Start a Project</h3>
+                <h3 className="font-sans text-2xl font-bold text-ink">Order a Bundle</h3>
                 <p className="mt-1 text-sm text-muted">
-                  Select an engagement and tell us what you are building. Replies within 48 hours.
+                  Choose a bundle and share your links. All deliverables are completed
+                  asynchronously — replies within 48 hours.
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-ink">
-                      Engagement
+                      Bundle
                     </label>
                     <select
                       value={selectedOffer}

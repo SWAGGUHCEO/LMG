@@ -98,7 +98,7 @@ export function StudioModeView() {
                   Pathway 02 · Direct Studio
                 </span>
                 <span className="font-mono text-[11px] font-semibold text-muted">
-                  From €2,500
+                  From $99 · Async
                 </span>
               </div>
 
@@ -107,19 +107,19 @@ export function StudioModeView() {
               </h2>
 
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                High-ticket brand building for artists and companies ready to command category
-                authority — fixed-scope Signal &amp; Perception Audit (€2,500) or Full Creative
-                Direction (from €5,000).
+                Productized brand building for artists and companies ready to command attention —
+                three transparent async bundles ($99, $249, and $289) delivered straight to your
+                inbox with zero calls required.
               </p>
 
               <ul className="mt-5 space-y-2 border-t border-ink/10 pt-4 text-xs font-medium text-ink">
                 <li className="flex items-start gap-2">
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
-                  <span>Signal &amp; Perception Audit — €2,500 fixed (7-day blueprint)</span>
+                  <span>Brand &amp; Release Audit — $99 · Direction &amp; Rollout Kit — $249</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
-                  <span>Full Creative Direction &amp; Brand Architecture — From €5,000</span>
+                  <span>Full Brand, Rollout &amp; Conversion Kit — $289 (Complete Bundle)</span>
                 </li>
               </ul>
             </div>
@@ -295,7 +295,7 @@ export function StudioModeView() {
                   type="button"
                   onClick={() =>
                     openInquiryModal({
-                      targetScale: 'Signal & Perception Audit (€2,500 fixed)',
+                      targetScale: 'Brand & Release Audit ($99)',
                       bottleneck: proof.category,
                       message: `Interested in a teardown similar to ${proof.code} (${proof.clientLabel}).`,
                     })
@@ -311,18 +311,23 @@ export function StudioModeView() {
         </div>
       </section>
 
-      {/* 4. High-Ticket Offer Anchors */}
-      <section id="studio-offers" aria-label="Studio Engagements" className="space-y-6">
-        <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-white/90">
-            Direct Engagements
+      {/* 4. Studio Bundles ($99 / $249 / $289 — Async Delivery) */}
+      <section id="studio-offers" aria-label="Studio Bundles" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-white/90">
+              Studio Bundles
+            </p>
+            <h2 className="mt-2 font-sans text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Three fixed bundles. Delivered asynchronously.
+            </h2>
+          </div>
+          <p className="font-mono text-xs font-medium text-white/90">
+            No calls · Clear deliverables · Fast turnaround
           </p>
-          <h2 className="mt-2 font-sans text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            Two ways to hire the Studio.
-          </h2>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-3">
           {STUDIO_OFFERS.map((offer) => (
             <div
               key={offer.id}
