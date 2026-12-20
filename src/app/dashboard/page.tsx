@@ -13,6 +13,7 @@ import {
 import type {
   DistributionApplicationRecord,
   EventDrop,
+  FreeTicketCodeRecord,
   Profile,
   StudioInquiryRecord,
   TicketRecord,
@@ -37,6 +38,19 @@ export default async function DashboardPage() {
       zero_fee_tickets_remaining: 25,
     };
 
+    const demoFreeCodes: FreeTicketCodeRecord[] = [
+      {
+        id: 'demo-code-1',
+        event_id: DEMO_EVENTS[0].id,
+        code: 'FREEVIP',
+        percent_off: 100,
+        max_redemptions: 15,
+        times_redeemed: 3,
+        is_active: true,
+        created_at: '2026-12-06T10:00:00.000Z',
+      },
+    ];
+
     return (
       <Suspense fallback={<div className="p-10 font-mono text-xs text-white">Loading dashboard...</div>}>
         <OrganizerDashboardClient
@@ -45,6 +59,7 @@ export default async function DashboardPage() {
           initialTickets={DEMO_TICKETS}
           initialInquiries={[]}
           initialApplications={[]}
+          initialFreeCodes={demoFreeCodes}
           isAdmin
           isDemo
           stripeMode={stripeMode}
@@ -123,16 +138,26 @@ export default async function DashboardPage() {
 
   const eventIds = events.map((e) => e.id);
   let tickets: TicketRecord[] = [];
+  let freeCodes: FreeTicketCodeRecord[] = [];
   if (eventIds.length > 0) {
-    const { data: ticketRows } = await supabase
-      .from('tickets')
-      .select(
-        '*, events(title, event_date, min_age, country_code, age_policy_code, curfew_time, guardian_pass_enabled), ticket_tiers(name)'
-      )
-      .in('event_id', eventIds)
-      .order('created_at', { ascending: false })
-      .limit(150);
+    const [{ data: ticketRows }, { data: codeRows }] = await Promise.all([
+      supabase
+        .from('tickets')
+        .select(
+          '*, events(title, event_date, min_age, country_code, age_policy_code, curfew_time, guardian_pass_enabled), ticket_tiers(name)'
+        )
+        .in('event_id', eventIds)
+        .order('created_at', { ascending: false })
+        .limit(150),
+      supabase
+        .from('promo_codes')
+        .select('id, event_id, code, percent_off, max_redemptions, times_redeemed, is_active, created_at')
+        .in('event_id', eventIds)
+        .eq('percent_off', 100)
+        .order('created_at', { ascending: false }),
+    ]);
 
+    freeCodes = (codeRows as FreeTicketCodeRecord[]) || [];
     const rawTickets = (ticketRows as Record<string, unknown>[]) || [];
     const gpMap = await hydrateGuardianPassesForTickets(rawTickets);
 
@@ -203,6 +228,7 @@ export default async function DashboardPage() {
         initialTickets={tickets}
         initialInquiries={inquiries}
         initialApplications={applications}
+        initialFreeCodes={freeCodes}
         isAdmin={isAdmin}
         isDemo={false}
         stripeMode={stripeMode}

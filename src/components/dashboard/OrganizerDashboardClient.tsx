@@ -17,6 +17,8 @@ import {
   Mail,
   ShieldAlert,
   ShieldCheck,
+  Ticket,
+  Sparkles,
 } from 'lucide-react';
 import {
   AGE_POLICIES_BY_COUNTRY,
@@ -37,6 +39,7 @@ import {
 import type {
   DistributionApplicationRecord,
   EventDrop,
+  FreeTicketCodeRecord,
   Profile,
   StudioInquiryRecord,
   TicketRecord,
@@ -57,9 +60,19 @@ interface OrganizerDashboardClientProps {
   initialTickets: TicketRecord[];
   initialInquiries: StudioInquiryRecord[];
   initialApplications?: DistributionApplicationRecord[];
+  initialFreeCodes?: FreeTicketCodeRecord[];
   isAdmin: boolean;
   isDemo: boolean;
   stripeMode: 'live' | 'test' | 'unconfigured';
+}
+
+function generateRandomFreeCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i += 1) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `FREE-${suffix}`;
 }
 
 export function OrganizerDashboardClient({
@@ -68,6 +81,7 @@ export function OrganizerDashboardClient({
   initialTickets,
   initialInquiries,
   initialApplications = [],
+  initialFreeCodes = [],
   isAdmin,
   isDemo,
   stripeMode,
@@ -83,6 +97,12 @@ export function OrganizerDashboardClient({
   const [inquiries, setInquiries] = useState<StudioInquiryRecord[]>(initialInquiries);
   const [applications, setApplications] =
     useState<DistributionApplicationRecord[]>(initialApplications);
+  const [freeCodes, setFreeCodes] = useState<FreeTicketCodeRecord[]>(initialFreeCodes);
+  const [activeCodeEventId, setActiveCodeEventId] = useState<string | null>(null);
+  const [newCardCode, setNewCardCode] = useState('');
+  const [newCardCodeQty, setNewCardCodeQty] = useState('10');
+  const [savingFreeCode, setSavingFreeCode] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const [showForm, setShowForm] = useState<boolean>(searchParams.get('create') === '1');
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -106,6 +126,9 @@ export function OrganizerDashboardClient({
   const [maxMinorsPerAdult, setMaxMinorsPerAdult] = useState<number>(1);
   const [refundPolicySummary, setRefundPolicySummary] = useState<string>('');
   const [passFeesToBuyer, setPassFeesToBuyer] = useState<boolean>(true);
+  const [includeFreeTickets, setIncludeFreeTickets] = useState<boolean>(false);
+  const [freeTicketsQuantity, setFreeTicketsQuantity] = useState<string>('10');
+  const [freeTicketsCode, setFreeTicketsCode] = useState<string>('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [tiers, setTiers] = useState<TierDraft[]>([
     {
@@ -321,6 +344,9 @@ export function OrganizerDashboardClient({
     setMaxMinorsPerAdult(1);
     setRefundPolicySummary('');
     setPassFeesToBuyer(true);
+    setIncludeFreeTickets(false);
+    setFreeTicketsQuantity('10');
+    setFreeTicketsCode('');
     setTiers([
       {
         name: 'General Admission',
@@ -360,6 +386,9 @@ export function OrganizerDashboardClient({
     setSavingEvent(true);
     setStatusMessage(null);
 
+    const parsedFreeQty = Math.max(1, Number.parseInt(freeTicketsQuantity, 10) || 10);
+    const cleanedFreeCode = freeTicketsCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+
     const payload = {
       title: title.trim(),
       subtitle: subtitle.trim() || null,
@@ -387,6 +416,15 @@ export function OrganizerDashboardClient({
         quantity_total: Math.max(1, Number.parseInt(t.quantityTotal, 10) || 50),
         sort_order: idx,
       })),
+      ...(!editingEventId && includeFreeTickets
+        ? {
+            free_tickets: {
+              enabled: true,
+              quantity: parsedFreeQty,
+              code: cleanedFreeCode || '',
+            },
+          }
+        : {}),
     };
 
     try {
@@ -416,18 +454,50 @@ export function OrganizerDashboardClient({
           min_age: payload.min_age,
           status: 'published',
           featured: false,
-          ticket_tiers: payload.tiers.map((t, idx) => ({
-            id: t.id || `demo-tier-${Date.now()}-${idx}`,
-            event_id: newId,
-            name: t.name,
-            description: t.description,
-            price_cents: t.price_cents,
-            quantity_total: t.quantity_total,
-            quantity_sold: 0,
-            sort_order: idx,
-            is_active: true,
-          })),
+          ticket_tiers: [
+            ...payload.tiers.map((t, idx) => ({
+              id: t.id || `demo-tier-${Date.now()}-${idx}`,
+              event_id: newId,
+              name: t.name,
+              description: t.description,
+              price_cents: t.price_cents,
+              quantity_total: t.quantity_total,
+              quantity_sold: 0,
+              sort_order: idx,
+              is_active: true,
+            })),
+            ...(!editingEventId && includeFreeTickets && !cleanedFreeCode
+              ? [
+                  {
+                    id: `demo-free-tier-${Date.now()}`,
+                    event_id: newId,
+                    name: 'Free Guestlist',
+                    description: 'Complimentary free admission.',
+                    price_cents: 0,
+                    quantity_total: parsedFreeQty,
+                    quantity_sold: 0,
+                    sort_order: payload.tiers.length,
+                    is_active: true,
+                  },
+                ]
+              : []),
+          ],
         };
+        if (!editingEventId && includeFreeTickets && cleanedFreeCode) {
+          setFreeCodes((prev) => [
+            {
+              id: `demo-code-${Date.now()}`,
+              event_id: newId,
+              code: cleanedFreeCode,
+              percent_off: 100,
+              max_redemptions: parsedFreeQty,
+              times_redeemed: 0,
+              is_active: true,
+              created_at: new Date().toISOString(),
+            },
+            ...prev,
+          ]);
+        }
         setEvents((prev) =>
           editingEventId ? prev.map((ev) => (ev.id === editingEventId ? built : ev)) : [built, ...prev]
         );
@@ -453,7 +523,14 @@ export function OrganizerDashboardClient({
         setStatusMessage('Event updated.');
       } else {
         setEvents((prev) => [data.event, ...prev]);
-        setStatusMessage('Event published live!');
+        if (data.freeCode) {
+          setFreeCodes((prev) => [data.freeCode, ...prev]);
+          setStatusMessage(
+            `Event published live! Free ticket code "${data.freeCode.code}" (${data.freeCode.max_redemptions} free tickets) is active.`
+          );
+        } else {
+          setStatusMessage('Event published live!');
+        }
       }
       setShowForm(false);
       resetEventForm();
@@ -493,6 +570,78 @@ export function OrganizerDashboardClient({
         prev.map((item) => (item.id === id ? { ...item, status } : item))
       );
     }
+  };
+
+  const handleCreateEventFreeCode = async (eventId: string) => {
+    const cleaned = newCardCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const qty = Math.max(1, Number.parseInt(newCardCodeQty, 10) || 1);
+    if (cleaned.length < 3) {
+      setStatusMessage('Enter a free ticket code with at least 3 letters/numbers.');
+      return;
+    }
+
+    setSavingFreeCode(true);
+    setStatusMessage(null);
+    try {
+      if (isDemo) {
+        setFreeCodes((prev) => [
+          {
+            id: `demo-code-${Date.now()}`,
+            event_id: eventId,
+            code: cleaned,
+            percent_off: 100,
+            max_redemptions: qty,
+            times_redeemed: 0,
+            is_active: true,
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+        setNewCardCode('');
+        setNewCardCodeQty('10');
+        setActiveCodeEventId(null);
+        setStatusMessage(`Free ticket code "${cleaned}" created for ${qty} free tickets.`);
+        return;
+      }
+
+      const res = await fetch(`/api/events/${eventId}/free-codes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: cleaned, maxRedemptions: qty }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not create free ticket code.');
+      setFreeCodes((prev) => [data.freeCode, ...prev]);
+      setNewCardCode('');
+      setNewCardCodeQty('10');
+      setActiveCodeEventId(null);
+      setStatusMessage(`Free ticket code "${data.freeCode.code}" created for ${qty} free tickets.`);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Could not create free code.');
+    } finally {
+      setSavingFreeCode(false);
+    }
+  };
+
+  const handleDeleteEventFreeCode = async (eventId: string, codeId: string, codeLabel: string) => {
+    if (isDemo) {
+      setFreeCodes((prev) => prev.filter((c) => c.id !== codeId));
+      return;
+    }
+    const res = await fetch(
+      `/api/events/${eventId}/free-codes?codeId=${encodeURIComponent(codeId)}`,
+      { method: 'DELETE' }
+    );
+    if (res.ok) {
+      setFreeCodes((prev) => prev.filter((c) => c.id !== codeId));
+      setStatusMessage(`Removed free ticket code "${codeLabel}".`);
+    }
+  };
+
+  const handleCopyCode = (code: string) => {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopiedCode(code);
+    window.setTimeout(() => setCopiedCode(null), 1800);
   };
 
   const handleSignOut = async () => {
@@ -1115,52 +1264,69 @@ export function OrganizerDashboardClient({
                   {tiers.map((tier, idx) => (
                     <div
                       key={idx}
-                      className="grid items-center gap-3 rounded-xl bg-pinksoft/50 p-3 sm:grid-cols-12"
+                      className="grid items-end gap-3 rounded-xl bg-pinksoft/50 p-3.5 sm:grid-cols-12"
                     >
-                      <input
-                        type="text"
-                        required
-                        value={tier.name}
-                        onChange={(e) =>
-                          setTiers((prev) =>
-                            prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
-                          )
-                        }
-                        placeholder="Tier name"
-                        className="rounded-lg border border-ink/20 bg-white px-3 py-2 text-xs text-ink sm:col-span-5"
-                      />
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                        value={tier.priceAmount}
-                        onChange={(e) =>
-                          setTiers((prev) =>
-                            prev.map((t, i) =>
-                              i === idx ? { ...t, priceAmount: e.target.value } : t
+                      <div className="sm:col-span-5">
+                        <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink">
+                          Tier Name
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={tier.name}
+                          onChange={(e) =>
+                            setTiers((prev) =>
+                              prev.map((t, i) => (i === idx ? { ...t, name: e.target.value } : t))
                             )
-                          )
-                        }
-                        placeholder={`Price (${currency})`}
-                        className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
-                      />
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={tier.quantityTotal}
-                        onChange={(e) =>
-                          setTiers((prev) =>
-                            prev.map((t, i) =>
-                              i === idx ? { ...t, quantityTotal: e.target.value } : t
+                          }
+                          placeholder="e.g. General Admission"
+                          className="w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-xs text-ink"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink">
+                          Price ({currency} {currency === 'GBP' ? '£' : '$'})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          required
+                          aria-label={`Tier ${idx + 1} price`}
+                          value={tier.priceAmount}
+                          onChange={(e) =>
+                            setTiers((prev) =>
+                              prev.map((t, i) =>
+                                i === idx ? { ...t, priceAmount: e.target.value } : t
+                              )
                             )
-                          )
-                        }
-                        placeholder="Qty"
-                        className="rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink sm:col-span-3"
-                      />
-                      <div className="flex justify-end sm:col-span-1">
+                          }
+                          placeholder="0 = Free"
+                          className="w-full rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink">
+                          Quantity (Tickets)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          aria-label={`Tier ${idx + 1} quantity`}
+                          value={tier.quantityTotal}
+                          onChange={(e) =>
+                            setTiers((prev) =>
+                              prev.map((t, i) =>
+                                i === idx ? { ...t, quantityTotal: e.target.value } : t
+                              )
+                            )
+                          }
+                          placeholder="e.g. 80"
+                          className="w-full rounded-lg border border-ink/20 bg-white px-3 py-2 font-mono text-xs text-ink"
+                        />
+                      </div>
+                      <div className="flex justify-end pb-1 sm:col-span-1">
                         {tiers.length > 1 && (
                           <button
                             type="button"
@@ -1174,6 +1340,89 @@ export function OrganizerDashboardClient({
                       </div>
                     </div>
                   ))}
+
+                  {/* Optional Free Tickets & Free Access Code Allocation */}
+                  {!editingEventId && (
+                    <div className="rounded-xl border-2 border-ink/20 bg-white p-4 space-y-3">
+                      <label className="flex cursor-pointer items-start gap-3 text-xs text-ink">
+                        <input
+                          type="checkbox"
+                          checked={includeFreeTickets}
+                          onChange={(e) => {
+                            setIncludeFreeTickets(e.target.checked);
+                            if (e.target.checked && !freeTicketsCode) {
+                              setFreeTicketsCode(generateRandomFreeCode());
+                            }
+                          }}
+                          className="mt-0.5 h-4 w-4 accent-pinkbg"
+                        />
+                        <span>
+                          <span className="flex items-center gap-1.5 font-bold text-ink">
+                            <Ticket className="h-3.5 w-3.5 text-pinkbg" />
+                            Include Free Tickets &amp; Free Access Code (Optional — Always $0 Fee)
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-muted">
+                            Set how many free tickets to allow and optionally create a code so only
+                            invited guests with the code can claim them at $0.
+                          </span>
+                        </span>
+                      </label>
+
+                      {includeFreeTickets && (
+                        <div className="grid gap-3 border-t border-ink/10 pt-3 sm:grid-cols-12">
+                          <div className="sm:col-span-4">
+                            <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink">
+                              Free Tickets Quantity
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              max="10000"
+                              required={includeFreeTickets}
+                              value={freeTicketsQuantity}
+                              onChange={(e) => setFreeTicketsQuantity(e.target.value)}
+                              placeholder="e.g. 15"
+                              className="w-full rounded-lg border border-ink/25 bg-white px-3 py-2 font-mono text-xs text-ink"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-8">
+                            <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink">
+                              Free Ticket Code (Leave blank for open public free tier)
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={freeTicketsCode}
+                                onChange={(e) =>
+                                  setFreeTicketsCode(
+                                    e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+                                  )
+                                }
+                                placeholder="e.g. FREE-VIP2026"
+                                maxLength={32}
+                                className="flex-1 rounded-lg border border-ink/25 bg-white px-3 py-2 font-mono text-xs uppercase text-ink"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setFreeTicketsCode(generateRandomFreeCode())}
+                                className="inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-pinksoft px-3 py-2 text-xs font-semibold text-ink hover:bg-ink hover:text-white"
+                              >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                Generate
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="text-[11px] text-muted sm:col-span-12">
+                            {freeTicketsCode.trim()
+                              ? `Code "${freeTicketsCode.trim().toUpperCase()}" will unlock up to ${freeTicketsQuantity || '1'} free ($0) tickets at checkout.`
+                              : `Creates a public "Free Guestlist" ($0) tier with ${freeTicketsQuantity || '1'} free tickets.`}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Pass Fees to Buyer Toggle (default ON) */}
                   <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-ink/20 bg-white p-3.5 text-xs text-ink hover:border-ink">
@@ -1290,6 +1539,117 @@ export function OrganizerDashboardClient({
                           <strong className="text-pinkbg">{formatMoney(rev, ev.currency)}</strong>
                         </span>
                       </div>
+
+                      {/* Event Free Ticket Codes Manager */}
+                      {(() => {
+                        const evCodes = freeCodes.filter((c) => c.event_id === ev.id);
+                        const isAddingCode = activeCodeEventId === ev.id;
+                        return (
+                          <div className="mt-4 space-y-2 rounded-xl border border-ink/15 bg-pinksoft/35 p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-[10px] font-bold uppercase text-ink">
+                                Free Ticket Codes ({evCodes.length})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isAddingCode) {
+                                    setActiveCodeEventId(null);
+                                  } else {
+                                    setActiveCodeEventId(ev.id);
+                                    setNewCardCode(generateRandomFreeCode());
+                                    setNewCardCodeQty('10');
+                                  }
+                                }}
+                                className="text-[11px] font-semibold text-pinkbg hover:underline"
+                              >
+                                {isAddingCode ? 'Close' : '+ Free Ticket Code'}
+                              </button>
+                            </div>
+
+                            {evCodes.length > 0 && (
+                              <div className="space-y-1.5">
+                                {evCodes.map((fc) => (
+                                  <div
+                                    key={fc.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-xs"
+                                  >
+                                    <div className="flex items-center gap-2 font-mono">
+                                      <span className="font-bold text-ink">{fc.code}</span>
+                                      <span className="text-[10px] text-muted">
+                                        {fc.times_redeemed}/{fc.max_redemptions} free claimed
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyCode(fc.code)}
+                                        className="rounded border border-ink/20 px-2 py-0.5 text-[10px] font-semibold text-ink hover:bg-pinksoft"
+                                      >
+                                        {copiedCode === fc.code ? 'Copied' : 'Copy'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleDeleteEventFreeCode(ev.id, fc.id, fc.code)
+                                        }
+                                        className="p-0.5 text-muted hover:text-ink"
+                                        aria-label={`Delete free code ${fc.code}`}
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {isAddingCode && (
+                              <div className="grid gap-2 pt-1 sm:grid-cols-12">
+                                <div className="sm:col-span-5">
+                                  <label className="mb-0.5 block font-mono text-[9px] font-bold uppercase text-muted">
+                                    Code
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={newCardCode}
+                                    onChange={(e) =>
+                                      setNewCardCode(
+                                        e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+                                      )
+                                    }
+                                    placeholder="FREE-VIP"
+                                    className="w-full rounded-lg border border-ink/25 bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-ink"
+                                  />
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <label className="mb-0.5 block font-mono text-[9px] font-bold uppercase text-muted">
+                                    Free Qty
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="10000"
+                                    value={newCardCodeQty}
+                                    onChange={(e) => setNewCardCodeQty(e.target.value)}
+                                    className="w-full rounded-lg border border-ink/25 bg-white px-2.5 py-1.5 font-mono text-xs text-ink"
+                                  />
+                                </div>
+                                <div className="flex items-end sm:col-span-4">
+                                  <button
+                                    type="button"
+                                    disabled={savingFreeCode}
+                                    onClick={() => handleCreateEventFreeCode(ev.id)}
+                                    className="w-full rounded-lg border-2 border-ink bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-pinkbg disabled:opacity-50"
+                                  >
+                                    {savingFreeCode ? 'Saving...' : 'Create Code'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="mt-5 flex flex-wrap gap-2 border-t border-ink/10 pt-4">

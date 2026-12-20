@@ -78,11 +78,8 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
   const failsAgeCheck =
     policy.minAge > 0 && ageOnEventDate !== null && ageOnEventDate < policy.minAge;
   const isDobUnder18 = ageOnEventDate !== null && ageOnEventDate < 18;
-  const guardianMandatoryForDob =
-    supportsGuardianPass &&
-    policy.guardianMandatoryBelowAge > 0 &&
-    ageOnEventDate !== null &&
-    ageOnEventDate < policy.guardianMandatoryBelowAge;
+  // Strict policy: any under-18 guest (ages 14–17) MUST have Parental Permission / Digital Guardian Pass
+  const guardianMandatoryForDob = supportsGuardianPass && isDobUnder18;
 
   useEffect(() => {
     if (supportsGuardianPass && isDobUnder18) {
@@ -132,16 +129,20 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
       const res = await fetch('/api/promo/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code, eventId: event.id, quantity }),
       });
       const data = await res.json();
       if (!res.ok) {
         setAppliedPromo(null);
-        setPromoStatus(data.error || 'Invalid discount code.');
+        setPromoStatus(data.error || 'Invalid access code.');
         return;
       }
       setAppliedPromo({ code: data.code, percentOff: data.percentOff });
-      setPromoStatus(`${data.code} applied — ${data.percentOff}% off.`);
+      setPromoStatus(
+        data.percentOff === 100
+          ? `${data.code} applied — FREE ticket unlocked (${data.remainingUses} left).`
+          : `${data.code} applied — ${data.percentOff}% off.`
+      );
     } catch {
       setPromoStatus('Could not verify code.');
     } finally {
@@ -473,7 +474,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                   </p>
                 )}
 
-                {/* Minor / Digital Guardian Pass Toggle */}
+                {/* Strict Parental Permission Notice & Toggle for Ages 14–17 */}
                 {supportsGuardianPass && (
                   <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-ink bg-pinksoft/55 p-3 text-xs text-ink">
                     <input
@@ -486,11 +487,13 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                     <span>
                       <span className="flex items-center gap-1 font-bold text-ink">
                         <FileCheck2 className="h-3.5 w-3.5 text-pinkbg" />
-                        Ticket holder is a minor (Digital Guardian Pass required)
+                        {guardianMandatoryForDob
+                          ? 'Parental Permission REQUIRED (Under 18 / Ages 14–17)'
+                          : 'Ticket holder is under 18 (Parental Permission required for ages 14–17)'}
                       </span>
                       <span className="mt-0.5 block text-[11px] text-muted">
-                        Unlocks the {guardianDocTitle} builder right after checkout to link an{' '}
-                        {policy.adultAge}+ companion ticket and export a print-ready PDF.
+                        Attendees aged 14–17 are ONLY admitted with signed Parental Permission (
+                        {guardianDocTitle}) and a linked {policy.adultAge}+ adult companion ticket.
                       </span>
                     </span>
                   </label>
@@ -528,7 +531,7 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                       type="text"
                       value={promoInput}
                       onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                      placeholder="Discount code (optional)"
+                      placeholder="Free ticket or discount code (optional)"
                       className="flex-1 rounded-xl border-2 border-ink/20 bg-white px-3.5 py-2 font-mono text-xs uppercase text-ink placeholder:text-zinc-400 focus:border-pinkbg focus:outline-none"
                     />
                     <button

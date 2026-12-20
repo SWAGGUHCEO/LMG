@@ -34,6 +34,18 @@ const createEventSchema = z.object({
   min_age: z.number().int().min(0).max(99).optional(),
   cover_image_url: z.string().url().nullable().optional(),
   tiers: z.array(tierSchema).min(1).max(10),
+  free_tickets: z
+    .object({
+      enabled: z.boolean(),
+      quantity: z.number().int().min(1).max(10000),
+      code: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9_-]{3,32}$/, 'Free ticket code must be 3–32 letters/numbers.')
+        .optional()
+        .or(z.literal('')),
+    })
+    .optional(),
 });
 
 export async function GET() {
@@ -203,6 +215,24 @@ export async function POST(request: Request) {
       is_active: true,
     }));
 
+    // If organizer enabled open free tickets without a code, append a $0 Free Guestlist tier
+    const freeCfg = parsed.data.free_tickets;
+    const normalizedFreeCode = freeCfg?.enabled && freeCfg.code?.trim()
+      ? freeCfg.code.trim().toUpperCase()
+      : null;
+
+    if (freeCfg?.enabled && freeCfg.quantity > 0 && !normalizedFreeCode) {
+      tierInserts.push({
+        event_id: eventRow.id,
+        name: 'Free Guestlist',
+        description: 'Complimentary free admission.',
+        price_cents: 0,
+        quantity_total: freeCfg.quantity,
+        sort_order: tierInserts.length,
+        is_active: true,
+      });
+    }
+
     const { data: tierRows, error: tierErr } = await supabase
       .from('ticket_tiers')
       .insert(tierInserts)
@@ -212,12 +242,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: tierErr.message }, { status: 500 });
     }
 
+    let createdFreeCode = null;
+    if (freeCfg?.enabled && freeCfg.quantity > 0 && normalizedFreeCode) {
+      const codeClient = admin || supabase;
+      const { data: codeRow } = await codeClient
+        .from('promo_codes')
+        .insert({
+          event_id: eventRow.id,
+          created_by: user.id,
+          code: normalizedFreeCode,
+          percent_off: 100,
+          max_redemptions: freeCfg.quantity,
+          times_redeemed: 0,
+          is_active: true,
+        })
+        .select('id, event_id, code, percent_off, max_redemptions, times_redeemed, is_active, created_at')
+        .single();
+      createdFreeCode = codeRow || null;
+    }
+
     return NextResponse.json(
       {
         event: {
           ...eventRow,
           ticket_tiers: tierRows || [],
         },
+        freeCode: createdFreeCode,
       },
       { status: 201 }
     );

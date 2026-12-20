@@ -72,139 +72,6 @@ export const COUNTRY_OPTIONS: CountryConfig[] = [
 ];
 
 export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]> = {
-  DE: [
-    {
-      code: 'de_18_only',
-      countryCode: 'DE',
-      label: '18+ Only (Youth Protection Law)',
-      shortBadge: '18+ · DE',
-      minAge: 18,
-      adultAge: 18,
-      allowMinorWithGuardian: false,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: null,
-      description:
-        'Strict 18+ admission under local youth protection law. Valid government photo ID required at entry.',
-    },
-    {
-      code: 'de_16_curfew_muttizettel',
-      countryCode: 'DE',
-      label: '16+ (until midnight without guardian / later with Guardian Pass)',
-      shortBadge: '16+ · Guardian Pass',
-      minAge: 16,
-      adultAge: 18,
-      allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: '24:00',
-      description:
-        '16–17 year olds admitted until midnight without a guardian, or past midnight with a signed Digital Guardian Pass and linked 18+ adult companion.',
-    },
-    {
-      code: 'de_under16_guardian_only',
-      countryCode: 'DE',
-      label: 'Under 16 (strictly with parent or 18+ guardian / Guardian Pass)',
-      shortBadge: 'U16 · Guardian Pass',
-      minAge: 0,
-      adultAge: 18,
-      allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 16,
-      curfewTime: '24:00',
-      description:
-        'Under-16 guests require a parent or an 18+ designated guardian (Digital Guardian Pass) at all times. 16–17 year olds require a Guardian Pass past midnight.',
-    },
-  ],
-  AT_CH: [
-    {
-      code: 'atch_18_only',
-      countryCode: 'AT_CH',
-      label: '18+ Only',
-      shortBadge: '18+ · AT/CH',
-      minAge: 18,
-      adultAge: 18,
-      allowMinorWithGuardian: false,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: null,
-      description: 'Strict 18+ admission. Valid government photo ID required at the door.',
-    },
-    {
-      code: 'atch_16_curfew_guardian',
-      countryCode: 'AT_CH',
-      label: '16+ (midnight curfew / Guardian Pass for late stay)',
-      shortBadge: '16+ · Guardian Pass',
-      minAge: 16,
-      adultAge: 18,
-      allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: '24:00',
-      description:
-        '16–17 year olds subject to local youth curfew; Digital Guardian Pass with linked 18+ companion supported for late admission per venue policy.',
-    },
-    {
-      code: 'atch_under16_guardian',
-      countryCode: 'AT_CH',
-      label: 'Under 16 (strictly with parent or 18+ guardian)',
-      shortBadge: 'U16 · Guardian Pass',
-      minAge: 0,
-      adultAge: 18,
-      allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 16,
-      curfewTime: '24:00',
-      description:
-        'Minors under 16 must be accompanied by a parent or linked 18+ adult companion with signed parental authorization.',
-    },
-  ],
-  UK: [
-    {
-      code: 'uk_18_only',
-      countryCode: 'UK',
-      label: '18+ Only',
-      shortBadge: '18+ · UK',
-      minAge: 18,
-      adultAge: 18,
-      allowMinorWithGuardian: false,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: null,
-      description: 'Strict 18+ admission. Government photo ID required at entry (Challenge 25).',
-    },
-    {
-      code: 'uk_16_only',
-      countryCode: 'UK',
-      label: '16+ Only',
-      shortBadge: '16+ · UK',
-      minAge: 16,
-      adultAge: 18,
-      allowMinorWithGuardian: false,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: null,
-      description: 'Strictly 16+ admission with valid government photo ID verification.',
-    },
-    {
-      code: 'uk_14_accompanied_u16',
-      countryCode: 'UK',
-      label: '14+ (Under 16s accompanied by 18+ adult)',
-      shortBadge: '14+ · U16 Guardian',
-      minAge: 14,
-      adultAge: 18,
-      allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 16,
-      curfewTime: null,
-      description:
-        '14+ admission. Under-16 attendees must arrive and remain with a linked 18+ adult companion via Digital Guardian Pass.',
-    },
-    {
-      code: 'uk_all_ages_guardian',
-      countryCode: 'UK',
-      label: 'All Ages (Guardian Pass optional)',
-      shortBadge: 'All Ages · UK',
-      minAge: 0,
-      adultAge: 18,
-      allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 0,
-      curfewTime: null,
-      description:
-        'All ages welcome. Under-18 guests can link an 18+ adult companion via Digital Guardian Pass.',
-    },
-  ],
   US: [
     {
       code: 'us_21_only',
@@ -233,28 +100,201 @@ export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]
     {
       code: 'us_16_guardian',
       countryCode: 'US',
-      label: '16+ (Parental Consent & Guardian Link optional)',
-      shortBadge: '16+ · Consent Pass',
+      label: '16+ (Ages 16–17 require Parental Permission)',
+      shortBadge: '16+ · Parental Consent',
       minAge: 16,
       adultAge: 21,
       allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 0,
+      guardianMandatoryBelowAge: 18,
       curfewTime: null,
       description:
-        '16+ admission. Under-18 guests may attach a Digital Parental Consent & 21+ Adult Companion link.',
+        '16+ admission. Attendees aged 16–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 21+ adult companion.',
+    },
+    {
+      code: 'us_14_parental_consent',
+      countryCode: 'US',
+      label: '14+ (Ages 14–17 require Parental Permission)',
+      shortBadge: '14+ · Parental Consent',
+      minAge: 14,
+      adultAge: 21,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: null,
+      description:
+        '14+ admission. Attendees aged 14–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 21+ adult companion.',
     },
     {
       code: 'us_all_ages_guardian',
       countryCode: 'US',
-      label: 'All Ages (Parental Consent & Guardian Link optional)',
-      shortBadge: 'All Ages · US',
+      label: 'All Ages (Under 18 requires Parental Permission)',
+      shortBadge: 'All Ages · U18 Consent',
       minAge: 0,
       adultAge: 21,
       allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: null,
+      description:
+        'Open to all ages. Any attendee under 18 requires signed Parental Permission (Digital Guardian Pass) and a linked 21+ adult companion.',
+    },
+  ],
+  UK: [
+    {
+      code: 'uk_18_only',
+      countryCode: 'UK',
+      label: '18+ Only',
+      shortBadge: '18+ · UK',
+      minAge: 18,
+      adultAge: 18,
+      allowMinorWithGuardian: false,
+      guardianMandatoryBelowAge: 0,
+      curfewTime: null,
+      description: 'Strict 18+ admission. Government photo ID required at entry (Challenge 25).',
+    },
+    {
+      code: 'uk_16_only',
+      countryCode: 'UK',
+      label: '16+ (Ages 16–17 require Parental Permission)',
+      shortBadge: '16+ · Parental Consent',
+      minAge: 16,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: null,
+      description:
+        '16+ admission. Attendees aged 16–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+    {
+      code: 'uk_14_accompanied_u16',
+      countryCode: 'UK',
+      label: '14+ (Ages 14–17 require Parental Permission)',
+      shortBadge: '14+ · Parental Consent',
+      minAge: 14,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: null,
+      description:
+        '14+ admission. Attendees aged 14–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+    {
+      code: 'uk_all_ages_guardian',
+      countryCode: 'UK',
+      label: 'All Ages (Under 18 requires Parental Permission)',
+      shortBadge: 'All Ages · U18 Consent',
+      minAge: 0,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: null,
+      description:
+        'Open to all ages. All attendees under 18 require signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+  ],
+  DE: [
+    {
+      code: 'de_18_only',
+      countryCode: 'DE',
+      label: '18+ Only (Youth Protection Law)',
+      shortBadge: '18+ · DE',
+      minAge: 18,
+      adultAge: 18,
+      allowMinorWithGuardian: false,
       guardianMandatoryBelowAge: 0,
       curfewTime: null,
       description:
-        'All ages welcome. Minors may attach a Digital Parental Consent & 21+ Adult Companion authorization.',
+        'Strict 18+ admission under local youth protection law. Valid government photo ID required at entry.',
+    },
+    {
+      code: 'de_16_curfew_muttizettel',
+      countryCode: 'DE',
+      label: '16+ (Ages 16–17 strictly require Parental Permission & 18+ Guardian)',
+      shortBadge: '16+ · Parental Consent',
+      minAge: 16,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: '24:00',
+      description:
+        '16+ admission. Attendees aged 16–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+    {
+      code: 'de_14_parental_consent',
+      countryCode: 'DE',
+      label: '14+ (Ages 14–17 strictly require Parental Permission & 18+ Guardian)',
+      shortBadge: '14+ · Parental Consent',
+      minAge: 14,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: '24:00',
+      description:
+        '14+ admission. Attendees aged 14–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+    {
+      code: 'de_under16_guardian_only',
+      countryCode: 'DE',
+      label: 'All Ages (Under 18 strictly requires Parental Permission & 18+ Guardian)',
+      shortBadge: 'All Ages · U18 Consent',
+      minAge: 0,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: '24:00',
+      description:
+        'All under-18 guests strictly require signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion at entry.',
+    },
+  ],
+  AT_CH: [
+    {
+      code: 'atch_18_only',
+      countryCode: 'AT_CH',
+      label: '18+ Only',
+      shortBadge: '18+ · AT/CH',
+      minAge: 18,
+      adultAge: 18,
+      allowMinorWithGuardian: false,
+      guardianMandatoryBelowAge: 0,
+      curfewTime: null,
+      description: 'Strict 18+ admission. Valid government photo ID required at the door.',
+    },
+    {
+      code: 'atch_16_curfew_guardian',
+      countryCode: 'AT_CH',
+      label: '16+ (Ages 16–17 require Parental Permission & 18+ Guardian)',
+      shortBadge: '16+ · Parental Consent',
+      minAge: 16,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: '24:00',
+      description:
+        '16+ admission. Attendees aged 16–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+    {
+      code: 'atch_14_parental_consent',
+      countryCode: 'AT_CH',
+      label: '14+ (Ages 14–17 require Parental Permission & 18+ Guardian)',
+      shortBadge: '14+ · Parental Consent',
+      minAge: 14,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: '24:00',
+      description:
+        '14+ admission. Attendees aged 14–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
+    },
+    {
+      code: 'atch_under16_guardian',
+      countryCode: 'AT_CH',
+      label: 'All Ages (Under 18 requires Parental Permission & 18+ Guardian)',
+      shortBadge: 'All Ages · U18 Consent',
+      minAge: 0,
+      adultAge: 18,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
+      curfewTime: '24:00',
+      description:
+        'All minors under 18 must be accompanied by a parent or linked 18+ adult companion with signed Parental Permission.',
     },
   ],
   INTL: [
@@ -273,40 +313,41 @@ export const AGE_POLICIES_BY_COUNTRY: Record<EventCountryCode, AgePolicyPreset[]
     {
       code: 'intl_16_only',
       countryCode: 'INTL',
-      label: '16+ Only',
-      shortBadge: '16+',
+      label: '16+ (Ages 16–17 require Parental Permission)',
+      shortBadge: '16+ · Parental Consent',
       minAge: 16,
       adultAge: 18,
-      allowMinorWithGuardian: false,
-      guardianMandatoryBelowAge: 0,
+      allowMinorWithGuardian: true,
+      guardianMandatoryBelowAge: 18,
       curfewTime: null,
-      description: 'Strict 16+ admission. Government photo ID required at entry.',
+      description:
+        '16+ admission. Attendees aged 16–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
     },
     {
       code: 'intl_14_accompanied_u16',
       countryCode: 'INTL',
-      label: '14+ (Under 16s accompanied by 18+ adult)',
-      shortBadge: '14+ · U16 Guardian',
+      label: '14+ (Ages 14–17 require Parental Permission)',
+      shortBadge: '14+ · Parental Consent',
       minAge: 14,
       adultAge: 18,
       allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 16,
+      guardianMandatoryBelowAge: 18,
       curfewTime: null,
       description:
-        '14+ admission. Under-16 guests must be accompanied by an 18+ adult with a linked Digital Guardian Pass.',
+        '14+ admission. Attendees aged 14–17 are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked 18+ adult companion.',
     },
     {
       code: 'intl_all_ages_guardian',
       countryCode: 'INTL',
-      label: 'All Ages (Guardian Pass optional)',
-      shortBadge: 'All Ages',
+      label: 'All Ages (Under 18 requires Parental Permission)',
+      shortBadge: 'All Ages · U18 Consent',
       minAge: 0,
       adultAge: 18,
       allowMinorWithGuardian: true,
-      guardianMandatoryBelowAge: 0,
+      guardianMandatoryBelowAge: 18,
       curfewTime: null,
       description:
-        'Open to all ages. Under-18 guests can generate a Digital Guardian Pass linking an 18+ companion.',
+        'Open to all ages. Any guest under 18 must hold signed Parental Permission (Digital Guardian Pass) linking an 18+ companion.',
     },
   ],
 };
@@ -363,11 +404,8 @@ export function getAgePolicy(
   if (fallbackMinAge >= 16) {
     return presets.find((p) => p.minAge === 16) || presets[0];
   }
-  if (fallbackMinAge > 0) {
-    return (
-      presets.find((p) => p.minAge <= fallbackMinAge && p.allowMinorWithGuardian) ||
-      presets[presets.length - 1]
-    );
+  if (fallbackMinAge >= 14) {
+    return presets.find((p) => p.minAge === 14) || presets[presets.length - 1];
   }
   return presets[presets.length - 1];
 }
@@ -427,7 +465,6 @@ export function getTicketComplianceBadge(params: {
 }): TicketComplianceBadge {
   const country = normalizeCountryCode(params.countryCode);
   const policy = getAgePolicy(country, params.agePolicyCode, params.minAge ?? 18);
-  const curfew = params.curfewTime || policy.curfewTime;
   const age = params.attendeeAgeOnEventDate ?? null;
 
   const isMinor = Boolean(
@@ -444,42 +481,16 @@ export function getTicketComplianceBadge(params: {
         badge: `U18 — GUARDIAN LINKED: ${compName}`,
         shortBadge: 'U18 — GUARDIAN LINKED',
         tone: 'linked',
-        detail: `Linked adult companion: ${compName}. Present signed Guardian Pass + original government photo IDs at entry.`,
-        isMinor: true,
-      };
-    }
-
-    const mandatoryBelow = policy.guardianMandatoryBelowAge;
-    if (
-      params.requiresGuardianPass ||
-      (mandatoryBelow > 0 && age !== null && age < mandatoryBelow)
-    ) {
-      return {
-        badge: 'U18 — GUARDIAN PASS REQUIRED',
-        shortBadge: 'GUARDIAN REQUIRED',
-        tone: 'warning',
-        detail:
-          'No Digital Guardian Pass linked yet. Complete the Parental Consent & Adult Companion form before venue entry.',
-        isMinor: true,
-      };
-    }
-
-    if (curfew) {
-      return {
-        badge: `U18 — ${curfew} CURFEW`,
-        shortBadge: `U18 — ${curfew} CURFEW`,
-        tone: 'curfew',
-        detail: `Unaccompanied youth admission ends at ${curfew}. Complete the Digital Guardian Pass to stay later with a linked ${policy.adultAge}+ companion.`,
+        detail: `Linked adult companion: ${compName}. Present signed Parental Permission (Guardian Pass) + original government photo IDs at entry.`,
         isMinor: true,
       };
     }
 
     return {
-      badge: 'U18 — GUARDIAN PASS READY',
-      shortBadge: 'U18 — GUARDIAN PASS',
-      tone: 'curfew',
-      detail:
-        'Minor ticket holder. Complete the Digital Guardian Pass if accompanied by an authorized adult.',
+      badge: 'U18 — PARENTAL PERMISSION REQUIRED',
+      shortBadge: 'PARENTAL CONSENT REQ.',
+      tone: 'warning',
+      detail: `Under-18 guests (ages 14–17) are ONLY admitted with signed Parental Permission (Digital Guardian Pass) and a linked ${policy.adultAge}+ adult companion.`,
       isMinor: true,
     };
   }
@@ -507,7 +518,7 @@ export function getTicketComplianceBadge(params: {
       badge: `${policy.minAge}+`,
       shortBadge: `${policy.minAge}+`,
       tone: 'adult',
-      detail: `${policy.minAge}+ admission with government photo ID check.`,
+      detail: `${policy.minAge}+ admission with government photo ID check (ages 14–17 require Parental Permission).`,
       isMinor: false,
     };
   }
@@ -516,11 +527,11 @@ export function getTicketComplianceBadge(params: {
     badge: 'ALL AGES',
     shortBadge: 'ALL AGES',
     tone: 'adult',
-    detail: 'All ages admission. Government photo ID recommended for age-gated areas.',
+    detail: 'All ages admission. Under-18 guests require signed Parental Permission.',
     isMinor: false,
   };
 }
 
 export function getGuardianDocumentTitle(): string {
-  return 'Digital Guardian Pass & Parental Consent';
+  return 'Digital Guardian Pass & Parental Permission';
 }

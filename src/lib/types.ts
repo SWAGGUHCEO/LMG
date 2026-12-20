@@ -54,6 +54,17 @@ export interface TicketTier {
   is_active: boolean;
 }
 
+export interface FreeTicketCodeRecord {
+  id: string;
+  event_id: string;
+  code: string;
+  percent_off: number;
+  max_redemptions: number;
+  times_redeemed: number;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface EventDrop {
   id: string;
   organizer_id: string;

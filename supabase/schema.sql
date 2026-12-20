@@ -495,6 +495,8 @@ create policy "Authenticated organizers update own event covers"
 -- ----------------------------------------------------------------------------
 create table if not exists public.promo_codes (
   id uuid primary key default gen_random_uuid(),
+  event_id uuid references public.events (id) on delete cascade,
+  created_by uuid references public.profiles (id) on delete set null,
   code text not null unique,
   percent_off integer not null check (percent_off >= 1 and percent_off <= 100),
   max_redemptions integer not null default 1 check (max_redemptions >= 1),
@@ -502,6 +504,9 @@ create table if not exists public.promo_codes (
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_promo_codes_event_id on public.promo_codes (event_id);
+create index if not exists idx_promo_codes_created_by on public.promo_codes (created_by);
 
 alter table public.promo_codes enable row level security;
 grant select, insert, update, delete on public.promo_codes to authenticated;
@@ -515,11 +520,26 @@ create policy "Admins manage promo codes"
       select 1 from public.profiles p
       where p.id = (select auth.uid()) and p.role = 'admin'
     )
+    or (
+      event_id is not null
+      and exists (
+        select 1 from public.events e
+        where e.id = promo_codes.event_id and e.organizer_id = (select auth.uid())
+      )
+    )
   )
   with check (
     exists (
       select 1 from public.profiles p
       where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+    or (
+      event_id is not null
+      and percent_off = 100
+      and exists (
+        select 1 from public.events e
+        where e.id = promo_codes.event_id and e.organizer_id = (select auth.uid())
+      )
     )
   );
 
@@ -547,6 +567,32 @@ $$;
 
 revoke execute on function public.redeem_promo_code(text) from public, anon, authenticated;
 grant execute on function public.redeem_promo_code(text) to service_role;
+
+create or replace function public.redeem_promo_code_quantity(p_code text, p_quantity integer default 1)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  updated_rows integer;
+  qty integer := greatest(1, coalesce(p_quantity, 1));
+begin
+  update public.promo_codes
+  set
+    times_redeemed = times_redeemed + qty,
+    is_active = case when times_redeemed + qty >= max_redemptions then false else is_active end
+  where upper(code) = upper(trim(p_code))
+    and is_active = true
+    and times_redeemed + qty <= max_redemptions;
+
+  get diagnostics updated_rows = row_count;
+  return updated_rows > 0;
+end;
+$$;
+
+revoke execute on function public.redeem_promo_code_quantity(text, integer) from public, anon, authenticated;
+grant execute on function public.redeem_promo_code_quantity(text, integer) to service_role;
 
 drop policy if exists "Organizers delete own event covers" on storage.objects;
 create policy "Organizers delete own event covers"

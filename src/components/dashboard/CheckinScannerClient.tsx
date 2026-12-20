@@ -553,7 +553,8 @@ export function CheckinScannerClient({
                 </div>
               ) : (
                 <p className="rounded-lg bg-pinkbg px-3 py-2 text-xs font-bold text-white">
-                  NO DIGITAL GUARDIAN PASS LINKED — Enforce curfew ({feedback.guardianAlert.curfewTime || 'local rule'}) or verify physical parent presence.
+                  PARENTAL PERMISSION MISSING — Attendees aged 14–17 are ONLY admitted with signed
+                  Parental Permission (Digital Guardian Pass) &amp; linked adult companion.
                 </p>
               )}
 

@@ -106,11 +106,9 @@ export async function POST(request: Request) {
       (event.guardian_pass_enabled || policy.allowMinorWithGuardian) &&
         (isUnder18 || requestedMinorFlag)
     );
+    // Strict rule: ANY under-18 guest (ages 14–17) ALWAYS requires Parental Permission / Digital Guardian Pass
     const requiresGuardianPass = Boolean(
-      isMinorTicket &&
-        (requestedMinorFlag ||
-          (policy.guardianMandatoryBelowAge > 0 &&
-            ageOnEventDate < policy.guardianMandatoryBelowAge))
+      isMinorTicket && (isUnder18 || requestedMinorFlag)
     );
 
     const { data: tier } = await admin
@@ -131,23 +129,48 @@ export async function POST(request: Request) {
       );
     }
 
-    // Optional single-use / site discount code verification
-    let appliedPromo: { code: string; percent_off: number } | null = null;
+    // Optional event-scoped free ticket code or site discount code verification
+    let appliedPromo: { code: string; percent_off: number; event_id: string | null } | null = null;
     if (promoCode && promoCode.trim().length > 0) {
       const normalizedCode = promoCode.trim().toUpperCase();
       const { data: promo } = await admin
         .from('promo_codes')
-        .select('code, percent_off, max_redemptions, times_redeemed, is_active')
+        .select('code, event_id, percent_off, max_redemptions, times_redeemed, is_active')
         .eq('code', normalizedCode)
         .single();
 
-      if (!promo || !promo.is_active || promo.times_redeemed >= promo.max_redemptions) {
+      if (!promo || !promo.is_active) {
         return NextResponse.json(
-          { error: 'Invalid or already redeemed discount code.' },
+          { error: 'Invalid or inactive access code.' },
           { status: 400 }
         );
       }
-      appliedPromo = { code: promo.code, percent_off: promo.percent_off };
+
+      if (promo.event_id && promo.event_id !== event.id) {
+        return NextResponse.json(
+          { error: 'This free-ticket code does not apply to this event.' },
+          { status: 400 }
+        );
+      }
+
+      const remaining = Math.max(0, promo.max_redemptions - promo.times_redeemed);
+      if (remaining < quantity) {
+        return NextResponse.json(
+          {
+            error:
+              remaining === 0
+                ? 'All free tickets for this code have already been claimed.'
+                : `Only ${remaining} ticket${remaining === 1 ? '' : 's'} remaining on code ${promo.code}.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      appliedPromo = {
+        code: promo.code,
+        percent_off: promo.percent_off,
+        event_id: (promo.event_id as string | null) || null,
+      };
     }
 
     const organizer = event.profiles as {
@@ -187,12 +210,13 @@ export async function POST(request: Request) {
     // Free ticket instant issuance ($0 checkout without Stripe redirect)
     if (effectiveTotalCents === 0) {
       if (appliedPromo) {
-        const { data: redeemed } = await admin.rpc('redeem_promo_code', {
+        const { data: redeemed } = await admin.rpc('redeem_promo_code_quantity', {
           p_code: appliedPromo.code,
+          p_quantity: quantity,
         });
         if (!redeemed) {
           return NextResponse.json(
-            { error: 'Discount code has already been redeemed.' },
+            { error: 'Not enough free ticket redemptions left on this code.' },
             { status: 409 }
           );
         }
