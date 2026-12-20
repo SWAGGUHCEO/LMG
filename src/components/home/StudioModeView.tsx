@@ -1,12 +1,21 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Disc3, Sparkles } from 'lucide-react';
 import { STUDIO_OFFERS, STUDIO_PROOFS, STUDIO_SERVICES } from '@/lib/studio-content';
 import { useSystem } from '@/components/providers/SystemProvider';
 
 export function StudioModeView() {
-  const { openInquiryModal } = useSystem();
+  const { openInquiryModal, openDistributionModal } = useSystem();
+
+  const scrollToStudioOffers = () => {
+    const target = document.getElementById('studio-offers');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      openInquiryModal();
+    }
+  };
 
   return (
     <motion.div
@@ -17,31 +26,122 @@ export function StudioModeView() {
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] as const }}
       className="space-y-16 sm:space-y-24"
     >
-      {/* 1. Hero Section */}
-      <section className="max-w-4xl pt-6 sm:pt-12">
-        <h1 className="font-sans text-4xl font-bold leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-[64px]">
-          Creative Direction. Executive Production. Brand Psychology.
-        </h1>
+      {/* 1. Dual-Pathway Top Hero — Selective Distribution Deals + High-Ticket Studio */}
+      <section aria-label="Lemon Music Group Studio and Roster" className="space-y-8 pt-4 sm:pt-10">
+        <div className="max-w-4xl">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-white/90">
+            Lemon Music Group · Roster &amp; Creative Studio
+          </p>
+          <h1 className="mt-2 font-sans text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-[62px]">
+            Selective Distribution. High-Contrast Brand Architecture.
+          </h1>
+          <p className="mt-4 max-w-2xl text-base font-medium leading-relaxed text-white/95 sm:text-lg">
+            Two distinct ways to build with Lemon Music Group — selective roster deals for standout
+            records, or direct creative direction and brand psychology engagements.
+          </p>
+        </div>
 
-        <p className="mt-6 max-w-2xl text-lg font-medium leading-relaxed text-white/95 sm:text-xl">
-          We build distinct brands, sound, and cultural presence.
-        </p>
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Pathway 01 — Distribution & Label Deals */}
+          <article className="lmg-card flex flex-col justify-between p-7 sm:p-8">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 font-mono text-[11px] font-bold uppercase text-white">
+                  <Disc3 className="h-3.5 w-3.5 text-pinksoft" />
+                  Pathway 01 · Selective Roster
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-muted">
+                  A&amp;R Review · 5 Days
+                </span>
+              </div>
 
-        <div className="mt-9 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => openInquiryModal()}
-            className="inline-flex items-center gap-2.5 rounded-full border-2 border-ink bg-white px-7 py-3.5 text-sm font-semibold text-ink shadow-editorial transition-transform active:translate-y-0.5 hover:bg-pinksoft"
-          >
-            <span>Start a Project</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-          <a
-            href="#studio-offers"
-            className="inline-flex items-center gap-2 rounded-full border-2 border-white/80 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-ink"
-          >
-            <span>View Engagements</span>
-          </a>
+              <h2 className="mt-5 font-sans text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                Distribution &amp; Label Deals
+              </h2>
+
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Global distribution, rollout strategy, and transparent royalty splits for standout
+                artists and unreleased tracks. No pay-to-play submissions — private listening links
+                only.
+              </p>
+
+              <ul className="mt-5 space-y-2 border-t border-ink/10 pt-4 text-xs font-medium text-ink">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
+                  <span>Global DSP distribution &amp; release campaign architecture</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
+                  <span>Transparent royalty splits tailored per release</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-7 pt-2">
+              <button
+                type="button"
+                onClick={openDistributionModal}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-ink px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-pinkbg"
+              >
+                <span>Apply with Track</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </article>
+
+          {/* Pathway 02 — Creative Direction, Executive Production & Brand Psychology */}
+          <article className="lmg-card flex flex-col justify-between p-7 sm:p-8">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-pinksoft px-3 py-1 font-mono text-[11px] font-bold uppercase text-ink">
+                  <Sparkles className="h-3.5 w-3.5 text-pinkbg" />
+                  Pathway 02 · Direct Studio
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-muted">
+                  From €2,500
+                </span>
+              </div>
+
+              <h2 className="mt-5 font-sans text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                Creative Direction, Executive Production &amp; Brand Psychology
+              </h2>
+
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                High-ticket brand building for artists and companies ready to command category
+                authority — fixed-scope Signal &amp; Perception Audit (€2,500) or Full Creative
+                Direction (from €5,000).
+              </p>
+
+              <ul className="mt-5 space-y-2 border-t border-ink/10 pt-4 text-xs font-medium text-ink">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
+                  <span>Signal &amp; Perception Audit — €2,500 fixed (7-day blueprint)</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pinkbg" />
+                  <span>Full Creative Direction &amp; Brand Architecture — From €5,000</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-7 flex flex-wrap gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={scrollToStudioOffers}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-ink bg-pinkbg px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-ink"
+              >
+                <span>Hire Studio</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openInquiryModal()}
+                className="inline-flex items-center justify-center rounded-full border-2 border-ink bg-white px-5 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-pinksoft"
+              >
+                Inquire
+              </button>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -77,7 +177,7 @@ export function StudioModeView() {
       </section>
 
       {/* 3. Selected Proof & Brand Psychology Teardowns */}
-      <section aria-label="Selected Proof and Teardowns" className="space-y-6">
+      <section id="studio-proof" aria-label="Selected Proof and Teardowns" className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-white/90">
@@ -218,7 +318,7 @@ export function StudioModeView() {
             Direct Engagements
           </p>
           <h2 className="mt-2 font-sans text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            Two ways to work with Lemon Music Group.
+            Two ways to hire the Studio.
           </h2>
         </div>
 

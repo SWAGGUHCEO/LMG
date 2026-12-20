@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { calculateOrderFeeBreakdown, type OrderFeeBreakdown } from './pricing';
 
 let stripeInstance: Stripe | null = null;
 
@@ -29,56 +30,22 @@ export function getStripe(): Stripe | null {
 }
 
 /**
- * Computes Lemon Music Group platform fee (`application_fee_amount` in cents).
- * Supports $1.00 flat fee per ticket (default) or 2% per ticket.
- * Organizers with active 0%-fee unlock credits pay $0 on covered tickets.
+ * Capacity-based Lemon Music Group fee calculator delegating to `src/lib/pricing.ts`.
+ * - 1–99 total paid event capacity: €1 / $1 flat per paid ticket
+ * - 100+ total paid event capacity: 2% per paid ticket from ticket #1
+ * - Free tickets: €0 / $0
  */
 export function calculatePlatformFeeCents(params: {
   unitPriceCents: number;
   quantity: number;
+  totalPaidCapacity: number;
+  passFeesToBuyer: boolean;
   zeroFeeTicketsRemaining?: number;
-}): {
-  feeCents: number;
-  billableTickets: number;
-  feeLabel: string;
-} {
-  const { unitPriceCents, quantity, zeroFeeTicketsRemaining = 0 } = params;
-  if (unitPriceCents <= 0 || quantity <= 0) {
-    return { feeCents: 0, billableTickets: 0, feeLabel: 'Free Entry' };
-  }
-
-  const coveredTickets = Math.min(quantity, Math.max(0, zeroFeeTicketsRemaining));
-  const billableTickets = Math.max(0, quantity - coveredTickets);
-
-  if (billableTickets === 0) {
-    return {
-      feeCents: 0,
-      billableTickets: 0,
-      feeLabel: '0% Fee Unlocked (First 25 Tickets)',
-    };
-  }
-
-  const mode = (process.env.LEMON_PLATFORM_FEE_MODE || 'flat').toLowerCase();
-
-  if (mode === 'percent') {
-    const perTicketFee = Math.round(unitPriceCents * 0.02);
-    return {
-      feeCents: perTicketFee * billableTickets,
-      billableTickets,
-      feeLabel: '2% Lemon Platform Fee',
-    };
-  }
-
-  // Default: $1.00 flat fee per ticket (capped below ticket subtotal so Stripe never rejects)
-  const flatPerTicket = Math.min(100, Math.round(unitPriceCents * 0.2));
-  return {
-    feeCents: flatPerTicket * billableTickets,
-    billableTickets,
-    feeLabel: '$1.00 / Ticket Lemon Fee',
-  };
+}): OrderFeeBreakdown {
+  return calculateOrderFeeBreakdown(params);
 }
 
-export function formatMoney(cents: number, currency = 'USD'): string {
+export function formatMoney(cents: number, currency = 'EUR'): string {
   if (cents === 0) return 'FREE';
   return new Intl.NumberFormat('en-US', {
     style: 'currency',

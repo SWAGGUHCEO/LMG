@@ -28,7 +28,19 @@ import {
 } from '@/lib/compliance';
 import { createClient } from '@/lib/supabase/client';
 import { formatDobDisplay, formatMoney, slugifyEventTitle } from '@/lib/format';
-import type { EventDrop, Profile, StudioInquiryRecord, TicketRecord } from '@/lib/types';
+import {
+  calculatePerTicketPlatformFeeCents,
+  calculateTotalPaidCapacity,
+  formatFeeMoney,
+  getCapacityFeeSummary,
+} from '@/lib/pricing';
+import type {
+  DistributionApplicationRecord,
+  EventDrop,
+  Profile,
+  StudioInquiryRecord,
+  TicketRecord,
+} from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
 interface TierDraft {
@@ -44,6 +56,7 @@ interface OrganizerDashboardClientProps {
   initialEvents: EventDrop[];
   initialTickets: TicketRecord[];
   initialInquiries: StudioInquiryRecord[];
+  initialApplications?: DistributionApplicationRecord[];
   isAdmin: boolean;
   isDemo: boolean;
   stripeMode: 'live' | 'test' | 'unconfigured';
@@ -54,6 +67,7 @@ export function OrganizerDashboardClient({
   initialEvents,
   initialTickets,
   initialInquiries,
+  initialApplications = [],
   isAdmin,
   isDemo,
   stripeMode,
@@ -62,11 +76,13 @@ export function OrganizerDashboardClient({
   const searchParams = useSearchParams();
   const { setMode } = useSystem();
 
-  const [activeTab, setActiveTab] = useState<'events' | 'inquiries'>('events');
+  const [activeTab, setActiveTab] = useState<'events' | 'inquiries' | 'roster'>('events');
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [events, setEvents] = useState<EventDrop[]>(initialEvents);
   const [tickets] = useState<TicketRecord[]>(initialTickets);
   const [inquiries, setInquiries] = useState<StudioInquiryRecord[]>(initialInquiries);
+  const [applications, setApplications] =
+    useState<DistributionApplicationRecord[]>(initialApplications);
 
   const [showForm, setShowForm] = useState<boolean>(searchParams.get('create') === '1');
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -89,19 +105,14 @@ export function OrganizerDashboardClient({
   const [agePolicyCode, setAgePolicyCode] = useState<string>('de_18_only');
   const [maxMinorsPerAdult, setMaxMinorsPerAdult] = useState<number>(1);
   const [refundPolicySummary, setRefundPolicySummary] = useState<string>('');
+  const [passFeesToBuyer, setPassFeesToBuyer] = useState<boolean>(true);
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [tiers, setTiers] = useState<TierDraft[]>([
     {
-      name: 'Early Bird',
-      description: 'First release.',
-      priceAmount: searchParams.get('price') || '25',
-      quantityTotal: '60',
-    },
-    {
       name: 'General Admission',
       description: 'Standard QR entry.',
-      priceAmount: String(Math.max(15, Number(searchParams.get('price') || 25) + 15)),
-      quantityTotal: '140',
+      priceAmount: searchParams.get('price') || '20',
+      quantityTotal: '80',
     },
   ]);
 
@@ -145,6 +156,21 @@ export function OrganizerDashboardClient({
   const availableAgePolicies = AGE_POLICIES_BY_COUNTRY[countryCode];
   const selectedPolicy = getAgePolicy(countryCode, agePolicyCode);
   const hasPaidDraftTier = tiers.some((t) => (Number.parseFloat(t.priceAmount) || 0) > 0);
+  const draftPaidCapacity = calculateTotalPaidCapacity(
+    tiers.map((t) => ({
+      price_cents: Math.max(0, Math.round((Number.parseFloat(t.priceAmount) || 0) * 100)),
+      quantity_total: Math.max(0, Number.parseInt(t.quantityTotal, 10) || 0),
+    }))
+  );
+  const draftFeeSummary = getCapacityFeeSummary(draftPaidCapacity);
+  const firstPaidTierCents =
+    tiers
+      .map((t) => Math.max(0, Math.round((Number.parseFloat(t.priceAmount) || 0) * 100)))
+      .find((p) => p > 0) || 0;
+  const samplePerTicketFeeCents = calculatePerTicketPlatformFeeCents({
+    unitPriceCents: firstPaidTierCents,
+    totalPaidCapacity: draftPaidCapacity,
+  });
   const blockedByConnectGate = !isAdmin && !isDemo && hasPaidDraftTier && !connectFullyActive;
 
   const handleCountryCodeChange = (nextCode: EventCountryCode) => {
@@ -166,19 +192,23 @@ export function OrganizerDashboardClient({
     0
   );
   const displayCurrency = events[0]?.currency || 'EUR';
-  const estimatedFeesCents = events.reduce(
-    (sum, ev) =>
+  const estimatedFeesCents = events.reduce((sum, ev) => {
+    if (ev.pass_fees_to_buyer !== false) return sum;
+    const evPaidCapacity = calculateTotalPaidCapacity(ev.ticket_tiers);
+    return (
       sum +
       ev.ticket_tiers.reduce(
         (tSum, t) =>
           tSum +
-          (t.price_cents > 0
-            ? t.quantity_sold * Math.min(100, Math.round(t.price_cents * 0.2))
-            : 0),
+          t.quantity_sold *
+            calculatePerTicketPlatformFeeCents({
+              unitPriceCents: t.price_cents,
+              totalPaidCapacity: evPaidCapacity,
+            }),
         0
-      ),
-    0
-  );
+      )
+    );
+  }, 0);
   const netPayoutCents = Math.max(0, grossRevenueCents - estimatedFeesCents);
 
   const handleCopyLink = (slug: string) => {
@@ -260,6 +290,7 @@ export function OrganizerDashboardClient({
     setAgePolicyCode(resolvedPolicy.code);
     setMaxMinorsPerAdult(ev.max_minors_per_adult || 1);
     setRefundPolicySummary(ev.refund_policy_summary || '');
+    setPassFeesToBuyer(ev.pass_fees_to_buyer !== false);
     setCoverImageUrl(ev.cover_image_url || '');
     setTiers(
       ev.ticket_tiers
@@ -289,13 +320,13 @@ export function OrganizerDashboardClient({
     setAgePolicyCode('de_18_only');
     setMaxMinorsPerAdult(1);
     setRefundPolicySummary('');
+    setPassFeesToBuyer(true);
     setTiers([
-      { name: 'Early Bird', description: 'First release.', priceAmount: '25', quantityTotal: '60' },
       {
         name: 'General Admission',
-        description: 'Standard entry.',
-        priceAmount: '40',
-        quantityTotal: '140',
+        description: 'Standard QR entry.',
+        priceAmount: '20',
+        quantityTotal: '80',
       },
     ]);
   };
@@ -344,6 +375,7 @@ export function OrganizerDashboardClient({
       max_minors_per_adult: maxMinorsPerAdult,
       curfew_time: selectedPolicy.curfewTime,
       refund_policy_summary: refundPolicySummary.trim() || null,
+      pass_fees_to_buyer: passFeesToBuyer,
       currency,
       min_age: selectedPolicy.minAge,
       cover_image_url: coverImageUrl.trim() || null,
@@ -378,6 +410,7 @@ export function OrganizerDashboardClient({
           max_minors_per_adult: payload.max_minors_per_adult,
           curfew_time: payload.curfew_time,
           refund_policy_summary: payload.refund_policy_summary,
+          pass_fees_to_buyer: payload.pass_fees_to_buyer,
           cover_image_url: payload.cover_image_url,
           currency: payload.currency,
           min_age: payload.min_age,
@@ -446,6 +479,22 @@ export function OrganizerDashboardClient({
     }
   };
 
+  const handleUpdateApplicationStatus = async (
+    id: string,
+    status: DistributionApplicationRecord['status']
+  ) => {
+    const res = await fetch(`/api/distribution/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      setApplications((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status } : item))
+      );
+    }
+  };
+
   const handleSignOut = async () => {
     const supabase = createClient();
     if (supabase) await supabase.auth.signOut();
@@ -481,6 +530,15 @@ export function OrganizerDashboardClient({
                 }`}
               >
                 Inquiries ({inquiries.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('roster')}
+                className={`rounded-full px-3.5 py-1.5 ${
+                  activeTab === 'roster' ? 'bg-ink text-white' : 'text-ink'
+                }`}
+              >
+                A&amp;R Roster ({applications.length})
               </button>
             </div>
           )}
@@ -529,7 +587,81 @@ export function OrganizerDashboardClient({
         <div className="lmg-card px-4 py-3 text-xs font-semibold text-ink">{statusMessage}</div>
       )}
 
-      {activeTab === 'inquiries' ? (
+      {activeTab === 'roster' ? (
+        <section className="space-y-4">
+          {applications.length === 0 ? (
+            <div className="lmg-card p-10 text-center text-sm text-muted">
+              No distribution / roster track submissions yet.
+            </div>
+          ) : (
+            applications.map((app) => (
+              <div key={app.id} className="lmg-card space-y-3 p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-sans text-lg font-bold text-ink">{app.artist_name}</h2>
+                      <span className="rounded-full bg-pinksoft px-2.5 py-0.5 text-xs font-semibold text-ink">
+                        {app.deal_type}
+                      </span>
+                    </div>
+                    <p className="font-mono text-xs text-muted">
+                      {app.email} · {new Date(app.created_at).toLocaleDateString('en-US')}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={app.status}
+                      onChange={(e) =>
+                        handleUpdateApplicationStatus(
+                          app.id,
+                          e.target.value as DistributionApplicationRecord['status']
+                        )
+                      }
+                      className="rounded-full border-2 border-ink bg-white px-3 py-1 text-xs font-semibold text-ink"
+                    >
+                      <option value="new">New</option>
+                      <option value="reviewing">Reviewing</option>
+                      <option value="shortlisted">Shortlisted</option>
+                      <option value="declined">Declined</option>
+                    </select>
+                    <a
+                      href={`mailto:${app.email}?subject=${encodeURIComponent(`Lemon Music Group A&R — ${app.artist_name}`)}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-pinkbg px-3.5 py-1 text-xs font-semibold text-white hover:bg-ink"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Reply
+                    </a>
+                  </div>
+                </div>
+
+                <p className="text-sm leading-relaxed text-ink">{app.pitch}</p>
+
+                <div className="flex flex-wrap gap-3 pt-1 font-mono text-xs">
+                  <a
+                    href={app.track_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-ink px-3.5 py-1.5 font-semibold text-white hover:bg-pinkbg"
+                  >
+                    Listen to Track
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href={app.profile_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-white px-3.5 py-1.5 font-semibold text-ink hover:bg-pinksoft"
+                  >
+                    Artist Profile
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      ) : activeTab === 'inquiries' ? (
         <section className="space-y-4">
           {inquiries.length === 0 ? (
             <div className="lmg-card p-10 text-center text-sm text-muted">
@@ -923,7 +1055,7 @@ export function OrganizerDashboardClient({
                 </div>
 
                 <div className="space-y-3 border-t border-ink/10 pt-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-bold text-ink">Ticket Tiers ({currency})</p>
                     <button
                       type="button"
@@ -933,8 +1065,8 @@ export function OrganizerDashboardClient({
                           {
                             name: `Tier ${prev.length + 1}`,
                             description: '',
-                            priceAmount: '45',
-                            quantityTotal: '100',
+                            priceAmount: '20',
+                            quantityTotal: '40',
                           },
                         ])
                       }
@@ -942,6 +1074,45 @@ export function OrganizerDashboardClient({
                     >
                       + Add Tier
                     </button>
+                  </div>
+
+                  {/* Live Capacity-Based Platform Fee Indicator */}
+                  <div
+                    data-testid="capacity-fee-indicator"
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink p-3.5 ${
+                      draftFeeSummary.tier === 'volume_2pct' ? 'bg-ink text-white' : 'bg-pinksoft text-ink'
+                    }`}
+                  >
+                    <div>
+                      <p className="font-mono text-xs font-bold uppercase tracking-wide">
+                        {draftFeeSummary.badgeText}
+                      </p>
+                      <p
+                        className={`mt-0.5 text-xs ${
+                          draftFeeSummary.tier === 'volume_2pct' ? 'text-white/85' : 'text-ink/80'
+                        }`}
+                      >
+                        Listed paid capacity: <strong>{draftPaidCapacity} tickets</strong>
+                        {firstPaidTierCents > 0
+                          ? ` · Platform fee on ${formatMoney(firstPaidTierCents, currency)} ticket: ${formatFeeMoney(samplePerTicketFeeCents, currency)} / ticket${
+                              draftFeeSummary.tier === 'volume_2pct' ? ' (2% from ticket #1)' : ''
+                            }`
+                          : ' · Free tickets are always €0 / $0'}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase ${
+                        draftFeeSummary.tier === 'volume_2pct'
+                          ? 'bg-pinkbg text-white'
+                          : 'bg-white text-ink border border-ink'
+                      }`}
+                    >
+                      {draftFeeSummary.tier === 'volume_2pct'
+                        ? '2% Rate Active'
+                        : draftFeeSummary.tier === 'free'
+                          ? 'Free (€0)'
+                          : '1–99 Cap Rate'}
+                    </span>
                   </div>
 
                   {tiers.map((tier, idx) => (
@@ -1006,6 +1177,26 @@ export function OrganizerDashboardClient({
                       </div>
                     </div>
                   ))}
+
+                  {/* Pass Fees to Buyer Toggle (default ON) */}
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-ink/20 bg-white p-3.5 text-xs text-ink hover:border-ink">
+                    <input
+                      type="checkbox"
+                      checked={passFeesToBuyer}
+                      onChange={(e) => setPassFeesToBuyer(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-pinkbg"
+                    />
+                    <span>
+                      <span className="block font-bold text-ink">
+                        Pass platform &amp; payment fees to ticket buyer (€0 cost to organizer)
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-muted">
+                        {passFeesToBuyer
+                          ? 'Enabled: Buyer sees an itemized Service Fee at checkout and you keep 100% of face value.'
+                          : 'Disabled: Buyer sees "No extra fees" at checkout and platform fees are deducted from your payout.'}
+                      </span>
+                    </span>
+                  </label>
                 </div>
 
                 {blockedByConnectGate && (

@@ -116,6 +116,7 @@ create table if not exists public.events (
   max_minors_per_adult integer not null default 1 check (max_minors_per_adult >= 1 and max_minors_per_adult <= 4),
   curfew_time text,
   refund_policy_summary text,
+  pass_fees_to_buyer boolean not null default true,
   status text not null default 'published' check (status in ('draft', 'published', 'sold_out', 'archived')),
   featured boolean not null default false,
   created_at timestamptz not null default now(),
@@ -184,6 +185,8 @@ create table if not exists public.orders (
   stripe_payment_intent_id text,
   subtotal_cents integer not null default 0,
   platform_fee_cents integer not null default 0,
+  processing_fee_cents integer not null default 0 check (processing_fee_cents >= 0),
+  fees_passed_to_buyer boolean not null default true,
   total_cents integer not null default 0,
   currency text not null default 'EUR',
   status text not null default 'pending' check (status in ('pending', 'paid', 'refunded', 'failed')),
@@ -600,5 +603,102 @@ create policy "Organizers read own event guardian passes"
     exists (
       select 1 from public.events e
       where e.id = guardian_passes.event_id and e.organizer_id = (select auth.uid())
+    )
+  );
+
+-- ----------------------------------------------------------------------------
+-- 12. PRIVATE DROP WAITLIST SUBSCRIBERS (Buyer Storefront Alerts)
+-- ----------------------------------------------------------------------------
+create table if not exists public.drop_waitlist_subscribers (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  created_at timestamptz not null default now()
+);
+
+alter table public.drop_waitlist_subscribers enable row level security;
+grant insert on public.drop_waitlist_subscribers to anon, authenticated;
+grant select on public.drop_waitlist_subscribers to authenticated;
+
+drop policy if exists "Public subscribes to drop waitlist" on public.drop_waitlist_subscribers;
+create policy "Public subscribes to drop waitlist"
+  on public.drop_waitlist_subscribers for insert
+  to anon, authenticated
+  with check (char_length(trim(email)) >= 5 and position('@' in email) > 1);
+
+drop policy if exists "Admins read drop waitlist" on public.drop_waitlist_subscribers;
+create policy "Admins read drop waitlist"
+  on public.drop_waitlist_subscribers for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  );
+
+-- ----------------------------------------------------------------------------
+-- 13. SELECTIVE DISTRIBUTION DEAL APPLICATIONS (Private Track Links Only)
+-- ----------------------------------------------------------------------------
+create table if not exists public.distribution_applications (
+  id uuid primary key default gen_random_uuid(),
+  artist_name text not null,
+  email text not null,
+  track_url text not null,
+  profile_url text not null,
+  deal_type text not null check (
+    deal_type in (
+      'Distribution Deal (Royalty Split)',
+      'Distribution + Creative Direction',
+      'Paid Brand / Creative Direction'
+    )
+  ),
+  pitch text not null check (char_length(pitch) <= 280),
+  status text not null default 'new' check (status in ('new', 'reviewing', 'shortlisted', 'declined')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_distribution_applications_status_created
+  on public.distribution_applications (status, created_at desc);
+
+alter table public.distribution_applications enable row level security;
+grant insert on public.distribution_applications to anon, authenticated;
+grant select, update on public.distribution_applications to authenticated;
+
+drop policy if exists "Public submits distribution application" on public.distribution_applications;
+create policy "Public submits distribution application"
+  on public.distribution_applications for insert
+  to anon, authenticated
+  with check (
+    char_length(trim(artist_name)) >= 2
+    and char_length(trim(email)) >= 5
+    and char_length(trim(track_url)) >= 10
+    and status = 'new'
+  );
+
+drop policy if exists "Admins read distribution applications" on public.distribution_applications;
+create policy "Admins read distribution applications"
+  on public.distribution_applications for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  );
+
+drop policy if exists "Admins update distribution applications" on public.distribution_applications;
+create policy "Admins update distribution applications"
+  on public.distribution_applications for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
     )
   );

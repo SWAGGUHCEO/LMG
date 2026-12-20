@@ -322,3 +322,76 @@ export async function sendStudioInquiryAlert(params: {
     // Non-blocking admin notification
   }
 }
+
+export async function sendDistributionApplicationAlert(params: {
+  artistName: string;
+  email: string;
+  trackUrl: string;
+  profileUrl: string;
+  dealType: string;
+  pitch: string;
+}): Promise<void> {
+  const provider = getEmailProvider();
+  if (provider === 'unconfigured') return;
+
+  const adminRecipient = process.env.ADMIN_NOTIFY_EMAIL?.trim() || 'contact@lemonmusicgroup.com';
+  const fromAddress =
+    process.env.EMAIL_FROM?.trim() ||
+    (provider === 'smtp'
+      ? `Lemon Music Group <${process.env.SMTP_USER}>`
+      : 'Lemon Music Group <tickets@lemonmusicgroup.com>');
+
+  const subject = `New A&R Submission: ${params.artistName} (${params.dealType})`;
+  const html = `
+    <div style="font-family:sans-serif;padding:20px;color:#111111;">
+      <h2 style="margin:0 0 12px;">New Distribution / Roster Application</h2>
+      <p><strong>Artist / Project:</strong> ${escapeHtml(params.artistName)}</p>
+      <p><strong>Email:</strong> ${escapeHtml(params.email)}</p>
+      <p><strong>Deal Type:</strong> ${escapeHtml(params.dealType)}</p>
+      <p><strong>Private Track Link:</strong> <a href="${escapeHtml(params.trackUrl)}">${escapeHtml(params.trackUrl)}</a></p>
+      <p><strong>Artist Profile:</strong> <a href="${escapeHtml(params.profileUrl)}">${escapeHtml(params.profileUrl)}</a></p>
+      <p><strong>Pitch / Goal:</strong><br/>${escapeHtml(params.pitch).replace(/\n/g, '<br/>')}</p>
+      <p style="margin-top:20px;"><a href="https://www.lemonmusicgroup.com/dashboard">Review in A&amp;R Dashboard</a></p>
+    </div>
+  `;
+
+  try {
+    if (provider === 'resend') {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromAddress,
+          to: [adminRecipient],
+          reply_to: params.email,
+          subject,
+          html,
+        }),
+      });
+      return;
+    }
+
+    const port = Number.parseInt(process.env.SMTP_PORT || '587', 10);
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST!.trim(),
+      port,
+      secure: port === 465,
+      auth: {
+        user: process.env.SMTP_USER!.trim(),
+        pass: process.env.SMTP_PASS!.trim(),
+      },
+    });
+    await transporter.sendMail({
+      from: fromAddress,
+      to: adminRecipient,
+      replyTo: params.email,
+      subject,
+      html,
+    });
+  } catch {
+    // Non-blocking admin notification
+  }
+}

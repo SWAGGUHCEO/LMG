@@ -94,8 +94,10 @@ export async function fulfillCheckoutSession(
         stripe_checkout_session_id: session.id,
         stripe_payment_intent_id:
           typeof session.payment_intent === 'string' ? session.payment_intent : null,
-        subtotal_cents: session.amount_subtotal || 0,
+        subtotal_cents: Number.parseInt(meta.subtotalCents || String(session.amount_subtotal || 0), 10),
         platform_fee_cents: Number.parseInt(meta.platformFeeCents || '0', 10),
+        processing_fee_cents: Number.parseInt(meta.processingFeeCents || '0', 10),
+        fees_passed_to_buyer: meta.passFeesToBuyer !== '0',
         total_cents: session.amount_total || 0,
         currency: (session.currency || 'eur').toUpperCase(),
         status: 'paid',

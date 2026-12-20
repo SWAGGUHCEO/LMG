@@ -10,7 +10,13 @@ import {
   createServerSupabase,
   isServerSupabaseConfigured,
 } from '@/lib/supabase/server';
-import type { EventDrop, Profile, StudioInquiryRecord, TicketRecord } from '@/lib/types';
+import type {
+  DistributionApplicationRecord,
+  EventDrop,
+  Profile,
+  StudioInquiryRecord,
+  TicketRecord,
+} from '@/lib/types';
 import { OrganizerDashboardClient } from '@/components/dashboard/OrganizerDashboardClient';
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +44,7 @@ export default async function DashboardPage() {
           initialEvents={DEMO_EVENTS}
           initialTickets={DEMO_TICKETS}
           initialInquiries={[]}
+          initialApplications={[]}
           isAdmin
           isDemo
           stripeMode={stripeMode}
@@ -105,6 +112,8 @@ export default async function DashboardPage() {
         typeof ev.max_minors_per_adult === 'number' ? ev.max_minors_per_adult : 1,
       curfew_time: (ev.curfew_time as string | null) ?? policy.curfewTime,
       refund_policy_summary: (ev.refund_policy_summary as string | null) ?? null,
+      pass_fees_to_buyer:
+        typeof ev.pass_fees_to_buyer === 'boolean' ? ev.pass_fees_to_buyer : true,
       min_age: typeof ev.min_age === 'number' ? ev.min_age : policy.minAge,
       ticket_tiers: [...((ev.ticket_tiers as EventDrop['ticket_tiers']) || [])].sort(
         (a, b) => a.sort_order - b.sort_order
@@ -165,15 +174,24 @@ export default async function DashboardPage() {
   }
 
   let inquiries: StudioInquiryRecord[] = [];
+  let applications: DistributionApplicationRecord[] = [];
   if (isAdmin) {
     const admin = createAdminSupabase();
     if (admin) {
-      const { data: inqRows } = await admin
-        .from('studio_inquiries')
-        .select('id, name, email, identity_type, bottleneck, message, status, created_at')
-        .order('created_at', { ascending: false })
-        .limit(100);
+      const [{ data: inqRows }, { data: appRows }] = await Promise.all([
+        admin
+          .from('studio_inquiries')
+          .select('id, name, email, identity_type, bottleneck, message, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        admin
+          .from('distribution_applications')
+          .select('id, artist_name, email, track_url, profile_url, deal_type, pitch, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ]);
       inquiries = (inqRows as StudioInquiryRecord[]) || [];
+      applications = (appRows as DistributionApplicationRecord[]) || [];
     }
   }
 
@@ -184,6 +202,7 @@ export default async function DashboardPage() {
         initialEvents={events}
         initialTickets={tickets}
         initialInquiries={inquiries}
+        initialApplications={applications}
         isAdmin={isAdmin}
         isDemo={false}
         stripeMode={stripeMode}

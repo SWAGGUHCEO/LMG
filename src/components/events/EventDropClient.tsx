@@ -21,6 +21,11 @@ import {
   getGuardianDocumentTitle,
 } from '@/lib/compliance';
 import { calculateAgeOnDate, formatMoney } from '@/lib/format';
+import {
+  calculateOrderFeeBreakdown,
+  calculateTotalPaidCapacity,
+  formatFeeMoney,
+} from '@/lib/pricing';
 import type { EventDrop } from '@/lib/types';
 import { useSystem } from '@/components/providers/SystemProvider';
 
@@ -98,15 +103,24 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
     totalCapacity > 0 ? Math.min(100, Math.round((totalSold / totalCapacity) * 100)) : 0;
 
   const rawSubtotalCents = selectedTier ? selectedTier.price_cents * quantity : 0;
-  const subtotalCents =
+  const effectiveUnitPriceCents =
     appliedPromo && rawSubtotalCents > 0
       ? appliedPromo.percentOff >= 100
         ? 0
         : Math.max(
             Math.ceil(50 / quantity),
             Math.round(((selectedTier?.price_cents || 0) * (100 - appliedPromo.percentOff)) / 100)
-          ) * quantity
-      : rawSubtotalCents;
+          )
+      : selectedTier?.price_cents || 0;
+  const subtotalCents = effectiveUnitPriceCents * quantity;
+  const totalPaidCapacity = calculateTotalPaidCapacity(event.ticket_tiers);
+  const passFeesToBuyer = event.pass_fees_to_buyer !== false;
+  const feeBreakdown = calculateOrderFeeBreakdown({
+    unitPriceCents: effectiveUnitPriceCents,
+    quantity,
+    totalPaidCapacity,
+    passFeesToBuyer,
+  });
   const maxQty = Math.min(8, Math.max(1, tierRemaining));
 
   const handleApplyPromo = async () => {
@@ -532,16 +546,55 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                 </div>
               )}
 
-              <div className="flex items-center justify-between border-t border-ink/10 pt-3 font-sans text-base font-bold text-ink">
-                <span>Total</span>
-                <span className="flex items-center gap-2">
-                  {appliedPromo && rawSubtotalCents > subtotalCents && (
-                    <span className="text-xs font-normal text-muted line-through">
-                      {formatMoney(rawSubtotalCents, event.currency)}
-                    </span>
-                  )}
-                  <span>{formatMoney(subtotalCents, event.currency)}</span>
-                </span>
+              {/* Transparent Fee & Total Breakdown */}
+              <div className="space-y-1.5 border-t border-ink/10 pt-3 text-xs">
+                <div className="flex items-center justify-between text-ink">
+                  <span>
+                    Tickets ({quantity} × {formatMoney(effectiveUnitPriceCents, event.currency)})
+                  </span>
+                  <span className="flex items-center gap-2 font-mono font-semibold">
+                    {appliedPromo && rawSubtotalCents > subtotalCents && (
+                      <span className="font-normal text-muted line-through">
+                        {formatMoney(rawSubtotalCents, event.currency)}
+                      </span>
+                    )}
+                    <span>{formatMoney(subtotalCents, event.currency)}</span>
+                  </span>
+                </div>
+
+                {subtotalCents > 0 &&
+                  (passFeesToBuyer ? (
+                    <>
+                      <div className="flex items-center justify-between text-muted">
+                        <span>{feeBreakdown.platformFeeLabel}</span>
+                        <span className="font-mono font-semibold text-ink">
+                          {formatFeeMoney(feeBreakdown.platformFeeCents, event.currency)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-muted">
+                        <span>Payment Processing (Stripe)</span>
+                        <span className="font-mono font-semibold text-ink">
+                          {formatFeeMoney(feeBreakdown.processingFeeCents, event.currency)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between rounded-lg bg-pinksoft/55 px-2.5 py-1.5 font-semibold text-ink">
+                        <span>Service Fee Total</span>
+                        <span className="font-mono">
+                          {formatFeeMoney(feeBreakdown.buyerServiceFeeCents, event.currency)}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-lg bg-pinksoft/55 px-2.5 py-1.5 font-semibold text-ink">
+                      <span>Service Fee</span>
+                      <span className="font-mono text-pinkbg">No extra fees</span>
+                    </div>
+                  ))}
+
+                <div className="flex items-center justify-between border-t border-ink/10 pt-2.5 font-sans text-base font-bold text-ink">
+                  <span>Total</span>
+                  <span>{formatMoney(feeBreakdown.totalBuyerCents, event.currency)}</span>
+                </div>
               </div>
 
               {/* Mandatory Region-Aware Legal Notice directly above payment button */}
@@ -573,9 +626,9 @@ export function EventDropClient({ event, isDemo }: EventDropClientProps) {
                 <span>
                   {loading
                     ? 'Processing...'
-                    : subtotalCents === 0
+                    : feeBreakdown.totalBuyerCents === 0
                       ? 'Claim Free Ticket'
-                      : `Get Ticket · ${formatMoney(subtotalCents, event.currency)}`}
+                      : `Get Ticket · ${formatMoney(feeBreakdown.totalBuyerCents, event.currency)}`}
                 </span>
               </button>
             </form>

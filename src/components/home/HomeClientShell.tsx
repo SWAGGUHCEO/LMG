@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useSystem } from '@/components/providers/SystemProvider';
 import type { EventDrop } from '@/lib/types';
@@ -9,9 +10,10 @@ import { EcosystemFooter } from './EcosystemFooter';
 
 interface HomeClientShellProps {
   events: EventDrop[];
+  isDemo?: boolean;
 }
 
-export function HomeClientShell({ events }: HomeClientShellProps) {
+export function HomeClientShell({ events, isDemo = false }: HomeClientShellProps) {
   const { mode } = useSystem();
 
   return (
@@ -21,7 +23,9 @@ export function HomeClientShell({ events }: HomeClientShellProps) {
           {mode === 'studio' ? (
             <StudioModeView key="studio" />
           ) : (
-            <LiveTicketsModeView key="tickets" events={events} />
+            <Suspense key="tickets" fallback={null}>
+              <LiveTicketsModeView events={events} isDemo={isDemo} />
+            </Suspense>
           )}
         </AnimatePresence>
       </main>

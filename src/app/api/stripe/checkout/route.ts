@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { getAgePolicy } from '@/lib/compliance';
 import { sendTicketEmail } from '@/lib/email';
 import { getTicketsByOrderId } from '@/lib/events-data';
-import { calculateAgeOnDate, isOwnerAdminEmail } from '@/lib/format';
+import { calculateAgeOnDate, formatMoney, isOwnerAdminEmail } from '@/lib/format';
+import { calculateTotalPaidCapacity } from '@/lib/pricing';
 import { generateTicketCode } from '@/lib/qrcode';
 import { calculatePlatformFeeCents, getStripe } from '@/lib/stripe';
 import { createAdminSupabase, isServerSupabaseConfigured } from '@/lib/supabase/server';
@@ -298,36 +299,80 @@ export async function POST(request: Request) {
       );
     }
 
-    const { feeCents, billableTickets } = calculatePlatformFeeCents({
+    const { data: allEventTiers } = await admin
+      .from('ticket_tiers')
+      .select('id, price_cents, quantity_total, is_active')
+      .eq('event_id', eventId);
+
+    const totalPaidCapacity = calculateTotalPaidCapacity(
+      ((allEventTiers as Array<{
+        price_cents: number;
+        quantity_total: number;
+        is_active: boolean;
+      }>) || [])
+    );
+    const passFeesToBuyer = event.pass_fees_to_buyer !== false;
+
+    const fees = calculatePlatformFeeCents({
       unitPriceCents: effectiveUnitAmount,
       quantity,
+      totalPaidCapacity,
+      passFeesToBuyer,
       zeroFeeTicketsRemaining: organizer?.zero_fee_tickets_remaining || 0,
     });
 
-    const coveredZeroFeeTickets = quantity - billableTickets;
+    const coveredZeroFeeTickets = quantity - fees.billableTickets;
     const routeViaConnect = Boolean(hasActiveExpress && organizer?.stripe_account_id);
+
+    const lineItems: Array<{
+      quantity: number;
+      price_data: {
+        currency: string;
+        unit_amount: number;
+        product_data: {
+          name: string;
+          description?: string;
+        };
+      };
+    }> = [
+      {
+        quantity,
+        price_data: {
+          currency: currency.toLowerCase(),
+          unit_amount: effectiveUnitAmount,
+          product_data: {
+            name: `${event.title} — ${tier.name}${appliedPromo ? ` (${appliedPromo.code} · ${appliedPromo.percent_off}% Off)` : ''}`,
+            description: `${event.venue_name}, ${event.city} (${policy.shortBadge} · Photo ID Required)`,
+          },
+        },
+      },
+    ];
+
+    if (passFeesToBuyer && fees.buyerServiceFeeCents > 0) {
+      lineItems.push({
+        quantity: 1,
+        price_data: {
+          currency: currency.toLowerCase(),
+          unit_amount: fees.buyerServiceFeeCents,
+          product_data: {
+            name: 'Service Fee (Platform & Payment Processing)',
+            description: `${fees.platformFeeLabel}: ${formatMoney(fees.platformFeeCents, currency)} + Stripe Processing: ${formatMoney(fees.processingFeeCents, currency)}`,
+          },
+        },
+      });
+    }
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       allow_promotion_codes: !appliedPromo,
       customer_email: buyerEmail,
-      line_items: [
-        {
-          quantity,
-          price_data: {
-            currency: currency.toLowerCase(),
-            unit_amount: effectiveUnitAmount,
-            product_data: {
-              name: `${event.title} — ${tier.name}${appliedPromo ? ` (${appliedPromo.code} · ${appliedPromo.percent_off}% Off)` : ''}`,
-              description: `${event.venue_name}, ${event.city} (${policy.shortBadge} · Photo ID Required)`,
-            },
-          },
-        },
-      ],
+      line_items: lineItems,
       ...(routeViaConnect && organizer?.stripe_account_id
         ? {
             payment_intent_data: {
-              ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
+              ...(fees.stripeApplicationFeeCents > 0
+                ? { application_fee_amount: fees.stripeApplicationFeeCents }
+                : {}),
               transfer_data: {
                 destination: organizer.stripe_account_id,
               },
@@ -345,7 +390,11 @@ export async function POST(request: Request) {
         isMinorTicket: isMinorTicket ? '1' : '0',
         requiresGuardianPass: requiresGuardianPass ? '1' : '0',
         promoCode: appliedPromo?.code || '',
-        platformFeeCents: String(routeViaConnect ? feeCents : 0),
+        subtotalCents: String(fees.subtotalCents),
+        platformFeeCents: String(fees.platformFeeCents),
+        processingFeeCents: String(fees.processingFeeCents),
+        passFeesToBuyer: passFeesToBuyer ? '1' : '0',
+        totalPaidCapacity: String(totalPaidCapacity),
         organizerId: organizer?.id || '',
         coveredZeroFeeTickets: String(coveredZeroFeeTickets),
       },
@@ -360,9 +409,11 @@ export async function POST(request: Request) {
       buyer_dob: buyerDob,
       is_minor_ticket: isMinorTicket,
       stripe_checkout_session_id: session.id,
-      subtotal_cents: rawSubtotalCents,
-      platform_fee_cents: routeViaConnect ? feeCents : 0,
-      total_cents: effectiveTotalCents,
+      subtotal_cents: fees.subtotalCents,
+      platform_fee_cents: fees.platformFeeCents,
+      processing_fee_cents: fees.processingFeeCents,
+      fees_passed_to_buyer: passFeesToBuyer,
+      total_cents: fees.totalBuyerCents,
       currency,
       status: 'pending',
     });

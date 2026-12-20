@@ -10,6 +10,9 @@ interface SystemContextValue {
   openInquiryModal: (prefill?: InquiryPrefill) => void;
   closeInquiryModal: () => void;
   inquiryPrefill: InquiryPrefill | null;
+  distributionModalOpen: boolean;
+  openDistributionModal: () => void;
+  closeDistributionModal: () => void;
 }
 
 const SystemContext = createContext<SystemContextValue | null>(null);
@@ -18,18 +21,29 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<AppMode>('studio');
   const [inquiryModalOpen, setInquiryModalOpen] = useState<boolean>(false);
   const [inquiryPrefill, setInquiryPrefill] = useState<InquiryPrefill | null>(null);
+  const [distributionModalOpen, setDistributionModalOpen] = useState<boolean>(false);
 
   const setMode = useCallback((next: AppMode) => {
     setModeState(next);
   }, []);
 
   const openInquiryModal = useCallback((prefill?: InquiryPrefill) => {
+    setDistributionModalOpen(false);
     setInquiryPrefill(prefill ?? null);
     setInquiryModalOpen(true);
   }, []);
 
   const closeInquiryModal = useCallback(() => {
     setInquiryModalOpen(false);
+  }, []);
+
+  const openDistributionModal = useCallback(() => {
+    setInquiryModalOpen(false);
+    setDistributionModalOpen(true);
+  }, []);
+
+  const closeDistributionModal = useCallback(() => {
+    setDistributionModalOpen(false);
   }, []);
 
   const value = useMemo<SystemContextValue>(
@@ -40,8 +54,21 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
       openInquiryModal,
       closeInquiryModal,
       inquiryPrefill,
+      distributionModalOpen,
+      openDistributionModal,
+      closeDistributionModal,
     }),
-    [mode, setMode, inquiryModalOpen, openInquiryModal, closeInquiryModal, inquiryPrefill]
+    [
+      mode,
+      setMode,
+      inquiryModalOpen,
+      openInquiryModal,
+      closeInquiryModal,
+      inquiryPrefill,
+      distributionModalOpen,
+      openDistributionModal,
+      closeDistributionModal,
+    ]
   );
 
   return <SystemContext.Provider value={value}>{children}</SystemContext.Provider>;

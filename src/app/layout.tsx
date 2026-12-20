@@ -4,6 +4,7 @@ import './globals.css';
 import { SystemProvider } from '@/components/providers/SystemProvider';
 import { TopNav } from '@/components/hud/TopNav';
 import { StudioInquiryModal } from '@/components/home/StudioInquiryModal';
+import { DistributionApplicationModal } from '@/components/home/DistributionApplicationModal';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -72,6 +73,7 @@ export default function RootLayout({
             <TopNav />
             <div className="flex-1 pt-20">{children}</div>
             <StudioInquiryModal />
+            <DistributionApplicationModal />
           </div>
         </SystemProvider>
       </body>

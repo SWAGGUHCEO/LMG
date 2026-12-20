@@ -26,6 +26,8 @@ function normalizeEventRow(ev: Partial<EventDrop> & Record<string, unknown>): Ev
         : 1,
     curfew_time: (ev.curfew_time as string | null) ?? policy.curfewTime,
     refund_policy_summary: (ev.refund_policy_summary as string | null) ?? null,
+    pass_fees_to_buyer:
+      typeof ev.pass_fees_to_buyer === 'boolean' ? ev.pass_fees_to_buyer : true,
     min_age: typeof ev.min_age === 'number' ? ev.min_age : policy.minAge,
     ticket_tiers: [...((ev.ticket_tiers as EventDrop['ticket_tiers']) || [])].sort(
       (a, b) => a.sort_order - b.sort_order

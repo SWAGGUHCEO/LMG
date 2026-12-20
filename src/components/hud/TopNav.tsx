@@ -85,8 +85,12 @@ export function TopNav() {
           </button>
         ) : (
           <Link
-            href="/dashboard?create=1"
-            className="rounded-full border-2 border-ink bg-white px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-pinksoft sm:px-5"
+            href="/host"
+            className={`rounded-full border-2 border-ink px-4 py-2 text-xs font-semibold transition-colors sm:px-5 ${
+              pathname === '/host'
+                ? 'bg-ink text-white hover:bg-white hover:text-ink'
+                : 'bg-white text-ink hover:bg-pinksoft'
+            }`}
           >
             Host Event
           </Link>

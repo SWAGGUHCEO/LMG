@@ -25,6 +25,23 @@ export interface StudioInquiryRecord {
   created_at: string;
 }
 
+export type DistributionDealType =
+  | 'Distribution Deal (Royalty Split)'
+  | 'Distribution + Creative Direction'
+  | 'Paid Brand / Creative Direction';
+
+export interface DistributionApplicationRecord {
+  id: string;
+  artist_name: string;
+  email: string;
+  track_url: string;
+  profile_url: string;
+  deal_type: DistributionDealType;
+  pitch: string;
+  status: 'new' | 'reviewing' | 'shortlisted' | 'declined';
+  created_at: string;
+}
+
 export interface TicketTier {
   id: string;
   event_id: string;
@@ -55,6 +72,7 @@ export interface EventDrop {
   max_minors_per_adult: number;
   curfew_time: string | null;
   refund_policy_summary: string | null;
+  pass_fees_to_buyer: boolean;
   cover_image_url: string | null;
   currency: string;
   min_age: number;
@@ -99,6 +117,8 @@ export interface OrderRecord {
   stripe_checkout_session_id: string | null;
   subtotal_cents: number;
   platform_fee_cents: number;
+  processing_fee_cents?: number;
+  fees_passed_to_buyer?: boolean;
   total_cents: number;
   currency: string;
   status: 'pending' | 'paid' | 'refunded' | 'failed';
